@@ -53,7 +53,7 @@ async function loadSettings(db: Db): Promise<ChatSettings> {
 type Row = Person & { fullName: string; managerId: string | null; reminded: string | null; summarised: string | null; digested: string | null };
 
 /** The name of a person's own thread in the Chat space: all their reminders go into it. */
-const threadOf = (userId: string) => `timesheet-${userId}`;
+const threadOf = (userId: string) => `timesheet2-${userId}`;
 
 /**
  * One person's Google account ID, which is also their Google Chat user ID (read from their sign-in record; people who signed in
@@ -114,8 +114,8 @@ async function stamp(db: Db, id: string, column: "last_reminded_at" | "last_summ
 }
 
 /** Who already has a personal thread in the space (a "Thread started" note in the audit log), so the heading is posted only once. */
-const THREAD_NOTE = "Thread started";
-const WELCOME_NOTE = "Thread welcome";
+const THREAD_NOTE = "Thread started (v2)";
+const WELCOME_NOTE = "Thread welcome (v2)";
 async function loadMarks(db: Db, note: string): Promise<Set<string>> {
   const { data, error } = await db.from("access_audit").select("target").eq("action", "chat_reminder_sent").eq("detail", note).limit(5000);
   if (error) throw new Error(WRITE_FAILED);
