@@ -26,6 +26,13 @@ const MONEY_FIELDS: { key: MoneyKey; label: string; required?: boolean; hint?: s
 
 // ---------------------------- New salary structure ----------------------------
 
+/** Splits a monthly total the usual way: basic is 60%, HRA 20%, and the rest (20%) is other allowances. Whole paise, adding back to the total. */
+function splitTotal(total: number) {
+  const basic = Math.round(total * 0.6);
+  const hra = Math.round(total * 0.2);
+  return { basic, hra, allowances: total - basic - hra };
+}
+
 function StructureForm({ employee, onClose }: { employee: EmployeeRow; onClose: () => void }) {
   const start = employee.current;
   const [effectiveFrom, setEffectiveFrom] = useState("");
@@ -35,10 +42,20 @@ function StructureForm({ employee, onClose }: { employee: EmployeeRow; onClose: 
     allowances: start ? toRupeeText(start.allowances) : "",
     deductions: start ? toRupeeText(start.deductions) : "",
   });
+  const [total, setTotal] = useState("");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Partial<Record<MoneyKey | "date", string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // Typing the monthly total fills in basic, HRA and other allowances; each can still be changed by hand afterwards.
+  function onTotal(text: string) {
+    setTotal(text);
+    const n = parseMoney(text.trim());
+    if (n === null || n === 0) return;
+    const parts = splitTotal(n);
+    setValues((v) => ({ ...v, basic: toRupeeText(parts.basic), hra: toRupeeText(parts.hra), allowances: toRupeeText(parts.allowances) }));
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,6 +103,12 @@ function StructureForm({ employee, onClose }: { employee: EmployeeRow; onClose: 
             {errors.date}
           </p>
         )}
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="ss-total">Total monthly pay (optional)</Label>
+        <Input id="ss-total" inputMode="decimal" autoComplete="off" value={total} onChange={(e) => onTotal(e.target.value)} placeholder="For example: 50000" disabled={pending} />
+        <p className="text-xs text-muted-foreground">Fills in the three below: basic 60%, HRA 20% and other allowances 20%. You can still change any of them.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

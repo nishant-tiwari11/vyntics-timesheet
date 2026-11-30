@@ -35,6 +35,9 @@ export type RunSummary = {
 
 export type AdjustmentRow = { id: string; kind: Adjustment["kind"]; label: string; amount: number };
 
+/** Approved leave or work from home that overlaps the pay period, for the person's pay window. `days` counts only the days inside it. */
+export type LeaveItem = { type: "leave" | "wfh"; from: string; to: string; part: string; kind: string | null; days: number };
+
 export type RunRow = {
   userId: string;
   name: string;
@@ -45,6 +48,8 @@ export type RunRow = {
   manualLopDays: number;
   /** Anything waiting for approval in this month that is not counted yet. */
   pending: string[];
+  /** Their approved leave and work from home in the pay period (read when the run is opened, also for a locked run). */
+  leave: LeaveItem[];
 };
 
 export type RunDetail = {
@@ -266,7 +271,7 @@ async function computeRows(
     if (pReq.get(p.id)) pending.push(`${pReq.get(p.id)} leave or WFH ${pReq.get(p.id) === 1 ? "request" : "requests"}`);
     if (pComp.get(p.id)) pending.push(`${pComp.get(p.id)} comp-off ${pComp.get(p.id) === 1 ? "request" : "requests"}`);
 
-    rows.push({ userId: p.id, name: emp.name, email: emp.email, department: emp.department, payslip, adjustments: adj, manualLopDays: lopBy.get(p.id) ?? 0, pending });
+    rows.push({ userId: p.id, name: emp.name, email: emp.email, department: emp.department, payslip, adjustments: adj, manualLopDays: lopBy.get(p.id) ?? 0, pending, leave: [] });
   }
 
   const withPending = rows.filter((r) => r.pending.length > 0);
@@ -339,11 +344,13 @@ export async function getRunDetail(runId: string): Promise<RunDetail> {
           adjustments: snap.adjustments.map((a, i) => ({ id: `${s.user_id}-${i}`, kind: a.kind, label: a.label, amount: a.amount })),
           manualLopDays: snap.manualLopDays,
           pending: [],
+          leave: [],
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
     summary.employees = rows.length;
     summary.netTotal = rows.reduce((n, r) => n + r.payslip.net, 0);
+    await attachLeave(rows, run.period_start, run.period_end);
     return { run: summary, rows, runWarnings: [], locked: true, currency: slips[0] ? (slips[0].snapshot as unknown as StoredSnapshot).currency : settings.currency };
   }
 
@@ -352,7 +359,32 @@ export async function getRunDetail(runId: string): Promise<RunDetail> {
   const [{ rows, runWarnings }] = await Promise.all([computeRows(run, settings, components), audit("viewed", "payroll_run", runId, `Opened the payroll run for ${summary.month}`)]);
   summary.employees = rows.length;
   summary.netTotal = rows.reduce((n, r) => n + r.payslip.net, 0);
+  await attachLeave(rows, run.period_start, run.period_end);
   return { run: summary, rows, runWarnings, locked: false, currency: settings.currency };
+}
+
+/** Put each person's approved leave and work from home in the pay period on their row. Extra detail only: if it can't be read, the rows are left without it. */
+async function attachLeave(rows: RunRow[], start: string, end: string): Promise<void> {
+  if (rows.length === 0) return;
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("requests")
+    .select("user_id, type, comp_off, from_date, to_date, leave_kind, day_part")
+    .eq("status", "approved")
+    .lte("from_date", end)
+    .gte("to_date", start)
+    .order("from_date", { ascending: true })
+    .limit(20000);
+  if (error) return;
+  const by = new Map<string, LeaveItem[]>();
+  for (const r of data) {
+    const from = r.from_date < start ? start : r.from_date;
+    const to = r.to_date > end ? end : r.to_date;
+    const list = by.get(r.user_id) ?? [];
+    list.push({ type: r.type === "wfh" ? "wfh" : "leave", from: r.from_date, to: r.to_date, part: r.day_part ?? "full", kind: r.comp_off ? "comp_off" : r.leave_kind, days: daysInclusive(from, to) });
+    by.set(r.user_id, list);
+  }
+  for (const row of rows) row.leave = by.get(row.userId) ?? [];
 }
 
 /** What is stored for each finalized payslip. Everything needed to show it again exactly as it was. */
@@ -451,10 +483,28 @@ export async function setReviewed(runId: string, reviewed: boolean): Promise<voi
   if (error) throw toError(error, "Couldn't update the run. Please try again.");
 }
 
-/** Work the figures out again from the approved data right now, store a snapshot of each payslip, and lock the run. */
+/**
+ * Finalize a run. A draft is finalized in one step: it is marked as reviewed first (the database wants that before finalizing) and put
+ * back to draft if finalizing then fails, so the person never has to handle a separate "reviewed" step.
+ */
 export async function finalizeRun(runId: string): Promise<number> {
   assertId(runId, "payroll run");
   await requireAdmin();
+  const supabase = await db();
+  const { data: current, error } = await supabase.from("payroll_runs").select("status").eq("id", runId).maybeSingle();
+  if (error) throw toError(error, "Couldn't load the payroll run. Please try again.");
+  if (current?.status !== "draft") return finalizeReviewed(runId);
+  await setReviewed(runId, true);
+  try {
+    return await finalizeReviewed(runId);
+  } catch (e) {
+    await setReviewed(runId, false).catch(() => {});
+    throw e;
+  }
+}
+
+/** Work the figures out again from the approved data right now, store a snapshot of each payslip, and lock the run (it must be reviewed). */
+async function finalizeReviewed(runId: string): Promise<number> {
   const supabase = await db();
   const { data: run, error } = await supabase.from("payroll_runs").select("*").eq("id", runId).maybeSingle();
   if (error) throw toError(error, "Couldn't load the payroll run. Please try again.");
@@ -539,8 +589,7 @@ export async function deleteDraftRun(runId: string): Promise<void> {
   assertId(runId, "payroll run");
   await requireAdmin();
   const supabase = await db();
-  const { data, error } = await supabase.from("payroll_runs").delete().eq("id", runId).eq("status", "draft").select("id");
+  // One database step: it also removes the earlier payslips a reopened run keeps (payslips can't be deleted from the app) and writes the activity log.
+  const { error } = await supabase.rpc("payroll_delete_run", { p_run: runId });
   if (error) throw toError(error, "Couldn't delete the run. Please try again.");
-  if (!data?.length) throw new TimesheetError("Only a draft run can be deleted.");
-  await audit("run_deleted", "payroll_run", runId, "Deleted a draft run");
 }

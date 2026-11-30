@@ -12,7 +12,7 @@ import { COLUMNS, columnCards, matches, parseFilter, positionBetween, VIEWS, typ
 import { columnOf, isOverdue, noteNeeded, PRIORITY_LABEL, PRIORITY_TONE, routeTo, STATUS_LABEL, targetStatus, ticketCode, type Status } from "@/lib/tickets/model";
 import type { Category } from "@/lib/tickets/server";
 import { UserAvatar } from "../../_components/UserAvatar";
-import { assignAction, boardAction, moveTicketAction, ticketPeopleAction } from "./actions";
+import { assignAction, boardAction, moveTicketAction, ticketAssigneesAction } from "./actions";
 import CreateTicketDialog from "./CreateTicketDialog";
 import TicketDrawer from "./TicketDrawer";
 import { fmtDate, fmtDateTime, PriorityTag, selectClass, StatusPill } from "./parts";
@@ -79,6 +79,11 @@ function StatusIcon({ color, fill, className = "size-4" }: { color: string; fill
   );
 }
 
+/** Can this card be dropped on this column: it is already there, or the workflow has a way. */
+const canDropCard = (card: BoardCard, status: ColumnStatus) => columnOf(card.status) === status || routeTo(card.status, targetStatus(card.status, status)) !== null;
+
+type Drag = { id: string; pid: number; sx: number; sy: number; x: number; y: number; ox: number; oy: number; w: number; active: boolean; raf: number };
+
 const colorOf = (status: Status) => COLUMNS.find((c) => c.status === columnOf(status));
 
 // A project's tickets as a board, in the style of a GitHub project: views as tabs (and "New view" to save your own), a search bar
@@ -93,6 +98,8 @@ export default function ProjectBoard({
   who,
   today,
   canMove,
+  assigneeCanMove,
+  moveUnlessRestricted = false,
   canRaise,
   fill = false,
 }: {
@@ -104,6 +111,10 @@ export default function ProjectBoard({
   who: { id: string; name: string; email: string };
   today: string;
   canMove: boolean;
+  /** Without canMove: this person can still move the tickets assigned to them. */
+  assigneeCanMove?: string;
+  /** Without canMove: everyone can move the tickets whose category isn't restricted (the database allows it for project tickets). */
+  moveUnlessRestricted?: boolean;
   canRaise: boolean;
   /** Fill the height of the window (the ticket dashboard page): the columns share the width and scroll inside, so the page never scrolls. */
   fill?: boolean;
@@ -113,8 +124,17 @@ export default function ProjectBoard({
   const [layoutOverride, setLayoutOverride] = useState<"board" | "table" | null>(null);
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<ColumnStatus>>(new Set());
-  const [dragId, setDragId] = useState<string | null>(null);
+  // The card being dragged: a floating copy follows the pointer (moved directly, not through React, so it never lags), and the place
+  // it would land is shown by a dashed slot. Only the slot is React state, and it changes only when the target does.
+  const [floating, setFloating] = useState<{ card: BoardCard; w: number } | null>(null);
+  const dragId = floating?.card.id ?? null;
   const [over, setOver] = useState<{ status: ColumnStatus; index: number } | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const colRefs = useRef(new Map<ColumnStatus, HTMLElement>());
+  const lastOver = useRef<{ status: ColumnStatus; index: number } | null>(null);
+  const latest = useRef({ cards, requestMove });
   const [pending, setPending] = useState<Pending | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -184,18 +204,134 @@ export default function ProjectBoard({
   }
 
   // ---------- Dragging ----------
-  function indexAt(column: HTMLElement, y: number): number {
-    const items = Array.from(column.querySelectorAll<HTMLElement>("[data-card-id]")).filter((el) => el.dataset.cardId !== dragId);
-    let index = 0;
-    for (const el of items) {
-      const r = el.getBoundingClientRect();
-      if (y > r.top + r.height / 2) index++;
-    }
-    return index;
-  }
+  // Always the latest cards and move function, for the listeners below (which are put on the page once).
+  useEffect(() => {
+    latest.current = { cards, requestMove };
+  });
 
-  const dragged = dragId ? cards.find((c) => c.id === dragId) : undefined;
-  const canDropOn = (status: ColumnStatus) => !!dragged && (columnOf(dragged.status) === status || routeTo(dragged.status, targetStatus(dragged.status, status)) !== null);
+  useEffect(() => {
+    /** The column under a point (and where in it a card would go), or null. A folded column takes the card at its end. */
+    const locate = (x: number, y: number, skip: string): { status: ColumnStatus; index: number } | null => {
+      for (const [status, el] of colRefs.current) {
+        const r = el.getBoundingClientRect();
+        if (x < r.left || x > r.right || y < r.top - 24 || y > r.bottom + 24) continue;
+        const list = el.querySelector("[data-col-scroll]");
+        if (!list) return { status, index: columnCards(latest.current.cards, status).filter((c) => c.id !== skip).length };
+        let index = 0;
+        for (const card of list.querySelectorAll<HTMLElement>("[data-card-id]")) {
+          if (card.dataset.cardId === skip) continue;
+          const cr = card.getBoundingClientRect();
+          if (y > cr.top + cr.height / 2) index++;
+        }
+        return { status, index };
+      }
+      return null;
+    };
+
+    const finish = () => {
+      const d = dragRef.current;
+      if (d) cancelAnimationFrame(d.raf);
+      dragRef.current = null;
+      lastOver.current = null;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+
+    const loop = () => {
+      const d = dragRef.current;
+      if (!d || !d.active) return;
+      const el = floatRef.current;
+      if (el) el.style.transform = `translate3d(${d.x - d.ox}px, ${d.y - d.oy}px, 0) rotate(1.5deg)`;
+      const card = latest.current.cards.find((c) => c.id === d.id);
+      const t = card ? locate(d.x, d.y, d.id) : null;
+      const next = t && card && canDropCard(card, t.status) ? t : null;
+      const was = lastOver.current;
+      if (next?.status !== was?.status || next?.index !== was?.index) {
+        lastOver.current = next;
+        setOver(next);
+      }
+      // Near the top or bottom of a column its list scrolls, near the left or right edge the board does.
+      if (t) {
+        const list = colRefs.current.get(t.status)?.querySelector<HTMLElement>("[data-col-scroll]");
+        if (list) {
+          const r = list.getBoundingClientRect();
+          if (d.y < r.top + 56) list.scrollTop -= 12;
+          else if (d.y > r.bottom - 56) list.scrollTop += 12;
+        }
+      }
+      const board = boardRef.current;
+      if (board) {
+        const r = board.getBoundingClientRect();
+        if (d.x < r.left + 64) board.scrollLeft -= 16;
+        else if (d.x > r.right - 64) board.scrollLeft += 16;
+      }
+      d.raf = requestAnimationFrame(loop);
+    };
+
+    const move = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.pid) return;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (d.active || Math.hypot(d.x - d.sx, d.y - d.sy) < 6) return;
+      const card = latest.current.cards.find((c) => c.id === d.id);
+      if (!card) return finish();
+      d.active = true;
+      document.body.style.cursor = "grabbing";
+      document.body.style.userSelect = "none";
+      setFloating({ card, w: d.w });
+      d.raf = requestAnimationFrame(loop);
+    };
+
+    const up = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.pid) return;
+      const { x, y, id, active } = d;
+      finish();
+      if (!active) return; // a plain click: the card opens as usual
+      // The click that follows letting go must not open the card.
+      const stop = (ev: MouseEvent) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      window.addEventListener("click", stop, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener("click", stop, true), 0);
+      const card = latest.current.cards.find((c) => c.id === id);
+      const t = locate(x, y, id);
+      setFloating(null);
+      setOver(null);
+      if (!card || !t) return;
+      if (canDropCard(card, t.status)) latest.current.requestMove(card, t.status, t.index);
+      else toast.error(`A ticket can't go from ${STATUS_LABEL[card.status]} to ${STATUS_LABEL[targetStatus(card.status, t.status)]}.`);
+    };
+
+    const cancel = () => {
+      if (!dragRef.current) return;
+      finish();
+      setFloating(null);
+      setOver(null);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && cancel();
+
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key);
+      finish();
+    };
+  }, []);
+
+  /** A mouse or pen press on a card: it becomes a drag once the pointer has moved a few pixels (touch uses the Move menu). */
+  function pressCard(e: React.PointerEvent<HTMLElement>, card: BoardCard) {
+    if (e.button !== 0 || e.pointerType === "touch" || (e.target as HTMLElement).closest("[data-no-drag]")) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    dragRef.current = { id: card.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, w: r.width, active: false, raf: 0 };
+  }
 
   const tab = (active: boolean) =>
     `-mb-px inline-flex items-center gap-1.5 rounded-t-md border px-3 py-1.5 text-sm font-medium transition-colors ${active ? "border-border border-b-background bg-background text-foreground" : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground"}`;
@@ -288,13 +424,15 @@ export default function ProjectBoard({
           <BoardTable cards={shown} today={today} onOpen={setOpenId} />
         </div>
       ) : (
-        <div className={fill ? "flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto" : "flex items-stretch gap-3 overflow-x-auto pb-2"}>
+        <div ref={boardRef} className={fill ? "flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto" : "flex items-stretch gap-3 overflow-x-auto pb-2"}>
           {COLUMNS.map((col) => {
             const list = columnCards(shown, col.status);
+            // The card being dragged is shown by the floating copy, so it leaves its place in the list.
+            const resting = dragId ? list.filter((c) => c.id !== dragId) : list;
             const all = columnCards(cards, col.status);
             const overdue = all.filter((c) => isOverdue(c.dueOn, c.status, today)).length;
             const isCollapsed = collapsed.has(col.status);
-            const target = !!dragId && canDropOn(col.status);
+            const target = !!floating && canDropCard(floating.card, col.status);
             const active = over?.status === col.status && target;
             if (isCollapsed) {
               return (
@@ -302,19 +440,9 @@ export default function ProjectBoard({
                   key={col.status}
                   type="button"
                   onClick={() => setCollapsed((s) => new Set([...s].filter((x) => x !== col.status)))}
-                  onDragOver={(e) => {
-                    if (!dragId) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const card = cards.find((c) => c.id === dragId);
-                    setDragId(null);
-                    setOver(null);
-                    if (!card) return;
-                    if (canDropOn(col.status)) requestMove(card, col.status, columnCards(cards, col.status).filter((c) => c.id !== card.id).length);
-                    else toast.error(`A ticket can't go from ${STATUS_LABEL[card.status]} to ${STATUS_LABEL[targetStatus(card.status, col.status)]}.`);
+                  ref={(el) => {
+                    if (el) colRefs.current.set(col.status, el);
+                    else colRefs.current.delete(col.status);
                   }}
                   aria-label={`Expand ${col.title}, ${list.length} tickets`} className={`flex w-11 shrink-0 flex-col items-center gap-3 rounded-xl border bg-card py-3 text-sm transition-colors hover:bg-accent/40 ${fill ? "h-full" : "min-h-[26rem]"}`}>
                   <ChevronsLeftRight className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -330,24 +458,9 @@ export default function ProjectBoard({
                 role="group"
                 aria-label={`${col.title}, ${list.length} tickets`}
                 className={`flex flex-col rounded-xl border bg-card transition-colors ${fill ? "h-full min-h-0 min-w-56 flex-1 basis-0 xl:min-w-0" : "max-h-[calc(100vh-14rem)] min-h-[26rem] min-w-64 flex-1 basis-64"} ${active ? "border-foreground/50 bg-accent/30" : ""} ${dragId && !target ? "opacity-50" : ""}`}
-                onDragOver={(e) => {
-                  if (!dragId) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  const index = indexAt(e.currentTarget, e.clientY);
-                  if (target) setOver((o) => (o?.status === col.status && o.index === index ? o : { status: col.status, index }));
-                }}
-                onDragLeave={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o?.status === col.status ? null : o));
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const card = cards.find((c) => c.id === dragId);
-                  const index = indexAt(e.currentTarget, e.clientY);
-                  setDragId(null);
-                  setOver(null);
-                  if (card && canDropOn(col.status)) requestMove(card, col.status, index);
-                  else if (card) toast.error(`A ticket can't go from ${STATUS_LABEL[card.status]} to ${STATUS_LABEL[targetStatus(card.status, col.status)]}.`);
+                ref={(el) => {
+                  if (el) colRefs.current.set(col.status, el);
+                  else colRefs.current.delete(col.status);
                 }}
               >
                 <div className="grid gap-1 p-3 pb-2">
@@ -377,35 +490,34 @@ export default function ProjectBoard({
                   <p className="pl-6 text-xs text-muted-foreground">{col.hint}</p>
                 </div>
 
-                <div className="grid min-h-12 flex-1 content-start gap-2 overflow-y-auto p-2 pt-1">
-                  {list.length === 0 && !active && <p className="px-3 py-6 text-center text-xs text-muted-foreground">{all.length === 0 ? "Nothing here yet" : "No tickets match the filter"}</p>}
-                  {list.map((c, i) => (
+                <div data-col-scroll className="grid min-h-12 flex-1 content-start gap-2 overflow-y-auto p-2 pt-1">
+                  {resting.length === 0 && !active && <p className="px-3 py-6 text-center text-xs text-muted-foreground">{all.length === 0 ? "Nothing here yet" : "No tickets match the filter"}</p>}
+                  {resting.map((c, i) => (
                     <div key={c.id} className="grid gap-2">
-                      {active && over.index === i && dragId !== c.id && <DropSlot />}
+                      {active && over.index === i && <DropSlot />}
                       <TicketCard
                         card={c}
                         today={today}
-                        canMove={canMove}
-                        dragging={dragId === c.id}
+                        canMove={canMove || (!!assigneeCanMove && c.assigneeId === assigneeCanMove) || (moveUnlessRestricted && !c.restricted)}
                         onOpen={() => setOpenId(c.id)}
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData("text/plain", c.id);
-                          e.dataTransfer.effectAllowed = "move";
-                          setDragId(c.id);
-                        }}
-                        onDragEnd={() => {
-                          setDragId(null);
-                          setOver(null);
-                        }}
+                        onPress={(e) => pressCard(e, c)}
                         onMoveTo={(to) => requestMove(c, to, columnCards(cards, to).filter((x) => x.id !== c.id).length)}
                       />
                     </div>
                   ))}
-                  {active && over.index >= list.filter((c) => c.id !== dragId).length && <DropSlot />}
+                  {active && over.index >= resting.length && <DropSlot />}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {floating && (
+        <div ref={floatRef} aria-hidden="true" className="pointer-events-none fixed top-0 left-0 z-[60] will-change-transform" style={{ width: floating.w }}>
+          <div className="rounded-lg shadow-2xl ring-1 ring-foreground/25">
+            <TicketCard card={floating.card} today={today} canMove={false} onOpen={() => {}} onPress={() => {}} onMoveTo={() => {}} />
+          </div>
         </div>
       )}
 
@@ -447,19 +559,15 @@ function TicketCard({
   card,
   today,
   canMove,
-  dragging,
   onOpen,
-  onDragStart,
-  onDragEnd,
+  onPress,
   onMoveTo,
 }: {
   card: BoardCard;
   today: string;
   canMove: boolean;
-  dragging: boolean;
   onOpen: () => void;
-  onDragStart: (e: React.DragEvent) => void;
-  onDragEnd: () => void;
+  onPress: (e: React.PointerEvent<HTMLElement>) => void;
   onMoveTo: (to: ColumnStatus) => void;
 }) {
   const overdue = isOverdue(card.dueOn, card.status, today);
@@ -467,7 +575,7 @@ function TicketCard({
   const targets = canMove ? COLUMNS.filter((c) => c.status !== columnOf(card.status) && routeTo(card.status, targetStatus(card.status, c.status)) !== null) : [];
   const pill = "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs";
   return (
-    <article data-card-id={card.id} draggable={canMove} onDragStart={onDragStart} onDragEnd={onDragEnd} className={`group grid gap-2 rounded-lg border bg-background p-3 text-sm transition ${canMove ? "cursor-grab active:cursor-grabbing" : ""} ${dragging ? "opacity-40" : "hover:border-foreground/40"}`}>
+    <article data-card-id={card.id} onPointerDown={canMove ? onPress : undefined} onDragStart={(e) => e.preventDefault()} className={`group grid gap-2 rounded-lg border bg-background p-3 text-sm transition-colors select-none ${canMove ? "cursor-grab" : ""} hover:border-foreground/40`}>
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {col && <StatusIcon color={col.color} fill={col.fill} className="size-3.5" />}
         <span>{ticketCode(card.number)}</span>
@@ -484,7 +592,7 @@ function TicketCard({
         {targets.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="-my-1 rounded p-1 hover:bg-accent hover:text-foreground" aria-label={`Move ${ticketCode(card.number)}`}>
+              <button type="button" data-no-drag className="-my-1 rounded p-1 hover:bg-accent hover:text-foreground" aria-label={`Move ${ticketCode(card.number)}`}>
                 <MoreHorizontal className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
@@ -603,7 +711,7 @@ function MoveForm({ pending, onClose, onConfirm }: { pending: Pending; onClose: 
   useEffect(() => {
     if (pending.kind !== "assign") return;
     let live = true;
-    ticketPeopleAction(pending.card.id).then((r) => live && setPeople(r.ok ? r.people.filter((p) => p.canHandle) : []));
+    ticketAssigneesAction(pending.card.id).then((r) => live && setPeople(r.ok ? r.people : []));
     return () => {
       live = false;
     };

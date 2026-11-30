@@ -57,12 +57,12 @@ export type ListQuery = { scope: Scope; q?: string; status?: string; priority?: 
 export type TicketList = { rows: (TicketRow & { raisedByName: string; assigneeName: string | null })[]; total: number; page: number; pages: number };
 
 const SELECT =
-  "id, number, subject, status, priority, department, due_on, created_at, updated_at, raised_by, assignee_id, category_id, ticket_categories(name), ticket_comments(count), ticket_attachments(count)";
+  "id, number, subject, status, priority, department, due_on, created_at, updated_at, raised_by, assignee_id, category_id, ticket_categories(name, sensitive), ticket_comments(count), ticket_attachments(count)";
 
 type DbTicket = {
   id: string; number: number; subject: string; status: string; priority: string; department: string; due_on: string | null; created_at: string; updated_at: string;
   raised_by: string; assignee_id: string | null; category_id: string;
-  ticket_categories: { name: string } | { name: string }[] | null; ticket_comments: { count: number }[] | null; ticket_attachments: { count: number }[] | null;
+  ticket_categories: { name: string; sensitive: boolean } | { name: string; sensitive: boolean }[] | null; ticket_comments: { count: number }[] | null; ticket_attachments: { count: number }[] | null;
 };
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
@@ -76,6 +76,7 @@ function toRow(r: DbTicket): TicketRow {
     priority: isPriority(r.priority) ? r.priority : "medium",
     department: r.department,
     category: one(r.ticket_categories)?.name ?? "",
+    restricted: !!one(r.ticket_categories)?.sensitive,
     raisedBy: r.raised_by,
     assigneeId: r.assignee_id,
     dueOn: r.due_on,
@@ -245,6 +246,18 @@ export async function ticketPeople(id: string): Promise<{ id: string; name: stri
   const supabase = await db();
   const rows = await rpc<{ id: string; name: string; can_handle: boolean }[]>(supabase, "ticket_people_for", { p_id: id }, "Couldn't load the people.");
   return (rows ?? []).map((r) => ({ id: r.id, name: r.name, canHandle: r.can_handle }));
+}
+
+/**
+ * Who a ticket can be assigned to. An admin may choose any active person (an employee, an external, a manager, another admin);
+ * assigning gives that person the ticket to work on, and the database lets them see it from then on. Anyone else who handles the
+ * ticket (department support, a manager) can choose among the people who can handle it.
+ */
+export async function ticketAssignees(id: string): Promise<{ id: string; name: string }[]> {
+  assertId(id, "ticket");
+  const me = await requireUser();
+  if (me.role === "admin") return assignablePeople();
+  return (await ticketPeople(id)).filter((p) => p.canHandle).map((p) => ({ id: p.id, name: p.name }));
 }
 
 // ---------- Changes ----------

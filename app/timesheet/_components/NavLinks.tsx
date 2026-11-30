@@ -139,11 +139,13 @@ const LINKS: NavLink[] = [
   { href: "/timesheet/dashboard", label: "Dashboard", icon: "dashboard" },
   { href: "/timesheet/leave", label: "Leave & WFH", icon: "leave" },
   { href: "/timesheet/worklog", label: "Work log", icon: "worklog" },
+  { href: "/timesheet/projects", label: "My Projects", icon: "projects" },
   { href: "/timesheet/calendar", label: "Calendar", icon: "calendar" },
   { href: "/timesheet/expenses", label: "Expenses", icon: "expenses" },
   { href: "/timesheet/salary", label: "My Salary", icon: "salary" },
 ];
-// Ticket Management: raise a problem or request, and follow it until it is resolved. "Raise Ticket" opens the list with the drawer open.
+// Ticket Management, in the managers' menu. Employees don't have it in theirs: they reach tickets through My Projects. "Raise Ticket" opens
+// the list with the drawer open.
 const TICKET_GROUP = "Ticket Management";
 const TICKET_LINKS: NavLink[] = [
   { href: "/timesheet/tickets/new", label: "Raise Ticket", icon: "tickets", group: TICKET_GROUP, pill: false },
@@ -167,18 +169,16 @@ const ADMIN_MENU: NavLink[] = [
   { href: "/timesheet/admin/projects", label: "Projects", icon: "projects", group: "Work" },
   { href: "/timesheet/calendar", label: "Calendar", icon: "calendar", group: "Work" },
   { href: "/timesheet/admin?tab=holidays", label: "Holidays & leave", icon: "holidays", tabs: ["holidays"], group: "Work" },
-  { href: "/timesheet/payroll/expenses", label: "Expenses", icon: "expenses", group: "Money" },
-  { href: "/timesheet/payroll/runs", label: "Payroll runs", icon: "payroll", group: "Payroll" },
-  { href: "/timesheet/payroll/structures", label: "Salary structures", icon: "salary", group: "Payroll", pill: false },
-  { href: "/timesheet/payroll/history", label: "Payroll history", icon: "reports", group: "Payroll", pill: false },
-  { href: "/timesheet/payroll/queries", label: "Payslip queries", icon: "leave", group: "Payroll", pill: false },
-  { href: "/timesheet/payroll/settings", label: "Payroll settings", icon: "settings", group: "Payroll", pill: false },
+  // Payroll has two main pages. Runs, salary structures, history, payslip queries and settings are tabs inside Payroll.
+  { href: "/timesheet/payroll", label: "Payroll", icon: "payroll", group: "Payroll" },
+  { href: "/timesheet/payroll/expenses", label: "Expenses", icon: "expenses", group: "Payroll" },
   { href: "/timesheet/admin/reports", label: "Reports", icon: "reports", group: "Company" },
   { href: "/timesheet/admin/audit", label: "Audit log", icon: "audit", group: "Company" },
   { href: "/timesheet/admin/settings", label: "Settings", icon: "settings", group: "Company" },
 ];
 
 export function titleFor(pathname: string): string {
+  if (pathname.startsWith("/timesheet/projects")) return "My projects";
   if (pathname.startsWith("/timesheet/tickets/new")) return "Raise ticket";
   if (pathname.startsWith("/timesheet/tickets/assigned")) return "Assigned to me";
   if (pathname.startsWith("/timesheet/tickets/all")) return "All tickets";
@@ -214,7 +214,7 @@ export function PageTitle() {
 }
 
 export function menuFor(role: string): NavLink[] {
-  return role === "admin" ? ADMIN_MENU : role === "manager" ? [...LINKS, TEAM_LINK, TEAM_APPROVALS_LINK, ...TICKET_LINKS, TICKET_ALL_LINK] : [...LINKS, ...TICKET_LINKS];
+  return role === "admin" ? ADMIN_MENU : role === "manager" ? [...LINKS, TEAM_LINK, TEAM_APPROVALS_LINK, ...TICKET_LINKS, TICKET_ALL_LINK] : LINKS;
 }
 
 /** The menu items this role can see, in order. The command palette uses the same list. */

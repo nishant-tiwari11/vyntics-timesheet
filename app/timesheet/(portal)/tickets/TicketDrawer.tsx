@@ -21,6 +21,7 @@ import {
   setStatusAction,
   setSubtaskAction,
   ticketDetailAction,
+  ticketAssigneesAction,
   ticketPeopleAction,
   updateTicketAction,
 } from "./actions";
@@ -77,6 +78,7 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [people, setPeople] = useState<People>([]);
+  const [assignees, setAssignees] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
 
   const show = useCallback((res: Awaited<ReturnType<typeof ticketDetailAction>>) => {
@@ -105,6 +107,8 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
     if (!ticket) return;
     let live = true;
     ticketPeopleAction(id).then((r) => live && r.ok && setPeople(r.people));
+    // Who can be assigned is a wider list than who can be tagged: an admin can give a ticket to anyone.
+    ticketAssigneesAction(id).then((r) => live && r.ok && setAssignees(r.people));
     return () => {
       live = false;
     };
@@ -185,8 +189,8 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
                   {canHandle ? (
                     <select className={selectClass} value={t.assignee?.id ?? ""} disabled={busy === "assign"} aria-label="Assigned to" onChange={(e) => change("assign", () => assignAction(t.id, e.target.value || null), e.target.value ? "Ticket assigned." : "Ticket unassigned.")}>
                       <option value="">Unassigned</option>
-                      {t.assignee && !people.some((p) => p.id === t.assignee!.id) && <option value={t.assignee.id}>{t.assignee.name}</option>}
-                      {people.map((p) => (
+                      {t.assignee && !assignees.some((p) => p.id === t.assignee!.id) && <option value={t.assignee.id}>{t.assignee.name}</option>}
+                      {assignees.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>

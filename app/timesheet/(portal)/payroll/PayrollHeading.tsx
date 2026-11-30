@@ -14,8 +14,8 @@ export default function PayrollHeading() {
   if (pathname === "/timesheet/payroll/runs") {
     return (
       <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Payroll runs</h1>
-        <p className="text-sm text-muted-foreground">One run per pay month. Salary data is private to admins and every view and change is recorded.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Payroll</h1>
+        <p className="text-sm text-muted-foreground">Check everyone&apos;s pay for the month, adjust it if needed, then finalize it. Salary data is private to admins and every view and change is recorded.</p>
       </div>
     );
   }
