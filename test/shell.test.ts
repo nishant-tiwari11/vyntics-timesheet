@@ -4,8 +4,8 @@ import { currentHref, portalLinks } from "@/app/timesheet/_components/NavLinks";
 const labels = (role: string) => portalLinks(role).map((l) => l.label);
 
 describe("the menu a role sees (the sidebar, the drawer and the command palette share it)", () => {
-  it("shows employees the everyday pages and their own tickets", () => {
-    expect(labels("employee")).toEqual(["Dashboard", "Leave & WFH", "Work log", "Calendar", "Expenses", "My Salary", "Raise Ticket", "My Tickets", "Assigned to Me"]);
+  it("shows employees the everyday pages (tickets are reached through My Projects)", () => {
+    expect(labels("employee")).toEqual(["Dashboard", "Leave & WFH", "Work log", "My Projects", "Calendar", "Expenses", "My Salary"]);
     expect(labels("viewer")).toEqual(labels("employee"));
   });
   it("shows All Tickets to managers and admins only", () => {
@@ -21,7 +21,7 @@ describe("the menu a role sees (the sidebar, the drawer and the command palette 
   });
   it("gives an admin the management menu, with none of the employee-facing pages", () => {
     const admin = labels("admin");
-    expect(admin).toEqual(["Overview", "Employees", "Documents", "Approvals", "Work logs", "Projects", "Calendar", "Holidays & leave", "Expenses", "Payroll runs", "Salary structures", "Payroll history", "Payslip queries", "Payroll settings", "Reports", "Audit log", "Settings"]);
+    expect(admin).toEqual(["Overview", "Employees", "Documents", "Approvals", "Work logs", "Projects", "Calendar", "Holidays & leave", "Payroll", "Expenses", "Reports", "Audit log", "Settings"]);
     for (const own of ["Dashboard", "My Salary", "Leave & WFH"]) expect(admin).not.toContain(own);
   });
   it("gives every link a portal address", () => {

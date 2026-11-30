@@ -19,6 +19,7 @@ import {
   setFollowing,
   setStatus,
   setSubtask,
+  ticketAssignees,
   ticketPeople,
   updateTicket,
   type Category,
@@ -71,6 +72,14 @@ export async function ticketDetailAction(id: string): Promise<Result<{ ticket: T
 export async function ticketPeopleAction(id: string): Promise<Result<{ people: { id: string; name: string; canHandle: boolean }[] }>> {
   try {
     return { ok: true, people: await ticketPeople(id) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function ticketAssigneesAction(id: string): Promise<Result<{ people: { id: string; name: string }[] }>> {
+  try {
+    return { ok: true, people: await ticketAssignees(id) };
   } catch (e) {
     return fail(e);
   }

@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { payBreakdown } from "@/lib/payroll/breakdown";
 import { formatMoney, parseMoney, toRupeeText } from "@/lib/payroll/money";
+import { formatRange } from "@/lib/timesheet/dates";
+import { KIND_LABEL, PART_LABEL, isDayPart, isLeaveKind } from "@/lib/timesheet/leaveCore";
 import type { RunRow, RunStatus } from "@/lib/payroll/runs";
 import {
   addAdjustmentAction,
@@ -73,14 +75,15 @@ export function RunActions({
     <div className="flex flex-wrap gap-2">
       {status === "draft" && (
         <>
-          <Button type="button" onClick={() => run(() => setReviewedAction(runId, true), "Marked as reviewed.")} disabled={pending}>
-            Mark as reviewed
+          <Button type="button" onClick={() => setDialog("finalize")} disabled={pending}>
+            Finalize payroll
           </Button>
           <Button type="button" variant="outline" onClick={() => setDialog("delete")} disabled={pending}>
             Delete run
           </Button>
         </>
       )}
+      {/* Only an older run can be in this state (it was reviewed before that step was dropped, or finalizing was interrupted). */}
       {status === "reviewed" && (
         <>
           <Button type="button" onClick={() => setDialog("finalize")} disabled={pending}>
@@ -205,13 +208,18 @@ export function RunActions({
             <>
               <DialogHeader>
                 <DialogTitle>Delete this draft run?</DialogTitle>
-                <DialogDescription>Its adjustments are removed too. Nothing has been paid or stored yet.</DialogDescription>
+                <DialogDescription>This deletes the run for good, with its adjustments and any earlier payslips from when it was finalized and reopened. Nothing has been paid.</DialogDescription>
               </DialogHeader>
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={close} disabled={pending}>
                   Keep
                 </Button>
-                <Button type="button" variant="destructive" onClick={() => run(() => deleteRunAction(runId), "Run deleted.", () => router.push("/timesheet/payroll/runs"))} disabled={pending}>
+                <Button type="button" variant="destructive" onClick={() => run(() => deleteRunAction(runId), "Run deleted.", () => router.refresh())} disabled={pending}>
                   {pending ? "Deleting..." : "Delete run"}
                 </Button>
               </DialogFooter>
@@ -354,17 +362,53 @@ export function EmployeeDetails({ runId, row, currency, locked }: { runId: strin
 
   return (
     <>
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} aria-label={`${locked ? "Details" : "Adjust"} for ${row.name}`}>
-        {locked ? "Details" : "Adjust"}
+      <Button type="button" size="sm" variant={locked ? "outline" : "default"} onClick={() => setOpen(true)} aria-label={`${locked ? "Details" : "Process"} for ${row.name}`}>
+        {locked ? "Details" : "Process"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{row.name}</DialogTitle>
             <DialogDescription>
-              {p.payableDays} payable of {p.baseDays} days · {p.lopDays} LOP · {p.absentDays} absent · {p.paidLeaveDays} paid leave · {p.compOffLeaveDays} comp-off leave
+              {row.department || "No department"} · {locked ? "the stored payslip" : "check the pay, add a bonus or deduction, then finalize the payroll"}
             </DialogDescription>
           </DialogHeader>
+
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[
+              ["Payable days", `${p.payableDays} / ${p.baseDays}`],
+              ["Paid leave", String(p.paidLeaveDays)],
+              ["Comp-off leave", String(p.compOffLeaveDays)],
+              ["Loss of pay", String(p.lopDays)],
+              ["Absent", String(p.absentDays)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-md border p-2.5">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="grid gap-2 rounded-md border p-3">
+            <h3 className="text-sm font-semibold">Leave in this pay period</h3>
+            {row.leave.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No approved leave or work from home.</p>
+            ) : (
+              <ul className="grid gap-1.5 text-sm">
+                {row.leave.map((l, i) => (
+                  <li key={`${l.from}-${i}`} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-medium">{l.type === "wfh" ? "Work from home" : l.kind && isLeaveKind(l.kind) ? KIND_LABEL[l.kind] : "Leave"}</span> · {formatRange(l.from, l.to)}
+                      {isDayPart(l.part) && l.part !== "full" ? ` · ${PART_LABEL[l.part]}` : ""}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {l.days} {l.days === 1 ? "day" : "days"} in this period
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           {p.warnings.length > 0 && (
             <ul className="list-disc space-y-1 rounded-md border border-dashed p-3 pl-7 text-sm" role="note">
@@ -422,6 +466,25 @@ export function EmployeeDetails({ runId, row, currency, locked }: { runId: strin
                 <span>Total</span>
                 <span className="tabular-nums">{formatMoney(p.expenses.reduce((n, e) => n + e.amount, 0), currency)}</span>
               </p>
+            </div>
+          )}
+          {locked && (
+            <div className="grid gap-1.5 rounded-md border p-3">
+              <h3 className="text-sm font-semibold">Bonus and one-off deductions</h3>
+              {row.adjustments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None.</p>
+              ) : (
+                <ul className="grid gap-0.5 text-sm">
+                  {row.adjustments.map((a) => (
+                    <li key={a.id} className="flex justify-between gap-3">
+                      <span>
+                        {KINDS.find((k) => k.id === a.kind)?.label}: {a.label}
+                      </span>
+                      <span className="tabular-nums">{formatMoney(a.amount, currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           <PayTotal p={p} currency={currency} />

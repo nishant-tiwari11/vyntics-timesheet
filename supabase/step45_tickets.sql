@@ -443,23 +443,23 @@ begin
   if p_changes ? 'subject' then
     subj := btrim(coalesce(p_changes ->> 'subject', ''));
     if char_length(subj) < 3 or char_length(subj) > 150 then raise exception 'The subject must be 3 to 150 characters.'; end if;
-    if subj is distinct from t.subject then changed := changed || 'subject'; end if;
+    if subj is distinct from t.subject then changed := array_append(changed, 'subject'); end if;
   end if;
   if p_changes ? 'description' then
     descr := coalesce(p_changes ->> 'description', '');
     if char_length(descr) > 5000 then raise exception 'Keep the description to 5000 characters or fewer.'; end if;
-    if descr is distinct from t.description then changed := changed || 'description'; end if;
+    if descr is distinct from t.description then changed := array_append(changed, 'description'); end if;
   end if;
   if p_changes ? 'priority' then
     if not staff then raise exception 'Only the people handling this ticket can change its priority.'; end if;
     pr := p_changes ->> 'priority';
     if pr not in ('low', 'medium', 'high', 'urgent') then raise exception 'Choose a priority.'; end if;
-    if pr is distinct from t.priority then changed := changed || 'priority'; end if;
+    if pr is distinct from t.priority then changed := array_append(changed, 'priority'); end if;
   end if;
   if p_changes ? 'due_on' then
     if not staff then raise exception 'Only the people handling this ticket can set the deadline.'; end if;
     due := nullif(p_changes ->> 'due_on', '')::date;
-    if due is distinct from t.due_on then changed := changed || 'due date'; end if;
+    if due is distinct from t.due_on then changed := array_append(changed, 'due date'); end if;
   end if;
   if array_length(changed, 1) is null then return; end if;
   if ('subject' = any (changed) or 'description' = any (changed)) and not (staff or raiser_edit) then raise exception 'You can''t edit this ticket now.'; end if;

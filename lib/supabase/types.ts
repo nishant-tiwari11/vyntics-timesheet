@@ -1049,6 +1049,7 @@ export type Database = {
       expense_reject: { Args: { p_claim: string; p_note: string }; Returns: undefined };
       expense_remove_from_run: { Args: { p_claim: string }; Returns: undefined };
       expense_sync_run: { Args: { p_run: string }; Returns: number };
+      payroll_delete_run: { Args: { p_run: string }; Returns: undefined };
       payroll_review_run: { Args: { p_run: string; p_reviewed: boolean }; Returns: undefined };
       payroll_finalize_run: { Args: { p_run: string; p_payslips: Json }; Returns: number };
       payroll_mark_paid: { Args: { p_run: string; p_paid_on: string }; Returns: undefined };

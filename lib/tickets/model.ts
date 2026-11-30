@@ -227,6 +227,8 @@ export type TicketRow = {
   priority: Priority;
   department: string;
   category: string;
+  /** Its category is restricted (HR, payroll): only the people involved see it. */
+  restricted: boolean;
   raisedBy: string;
   assigneeId: string | null;
   dueOn: string | null;
