@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Download, FileText, Loader2, Lock, Paperclip, Plus, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { Check, Download, FileText, Loader2, Lock, Paperclip, Plus, Trash2, UserMinus, UserPlus, X } from "lucide-react";
+import { Info, Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,12 @@ import { UserAvatar } from "../../_components/UserAvatar";
 import {
   addCommentAction,
   addSubtaskAction,
-  assignAction,
   deleteSubtaskAction,
   followAction,
   setStatusAction,
   setSubtaskAction,
   ticketDetailAction,
+  setAssigneesAction,
   ticketAssigneesAction,
   ticketPeopleAction,
   updateTicketAction,
@@ -40,7 +41,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="grid gap-2.5 border-t pt-4">
+    <section className="grid gap-2.5 border-t pt-4 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         {aside}
@@ -80,6 +81,8 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
   const [people, setPeople] = useState<People>([]);
   const [assignees, setAssignees] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const show = useCallback((res: Awaited<ReturnType<typeof ticketDetailAction>>) => {
     if (!res.ok) setError(res.error);
@@ -139,8 +142,9 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
 
   return (
     <>
-        <SheetHeader className="border-b">
-          <SheetTitle className="flex flex-wrap items-center gap-2 pr-8">
+        <SheetHeader className="gap-2 pb-2">
+          <div className="flex items-start gap-2 pr-8">
+          <SheetTitle className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {t ? ticketCode(t.number) : "Ticket"}
             {t && <StatusPill status={t.status} />}
             {t && isOverdue(t.dueOn, t.status, today) && <span className="rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">Overdue</span>}
@@ -150,6 +154,32 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
               </span>
             )}
           </SheetTitle>
+          {t && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button type="button" onClick={() => setSettingsOpen((o) => !o)} aria-expanded={settingsOpen} aria-controls="tk-settings" aria-label="Settings" title="Settings" className={`inline-flex size-8 items-center justify-center rounded-md border transition-colors hover:bg-accent ${settingsOpen ? "border-foreground bg-accent" : ""}`}>
+                <Settings className="size-4" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen} aria-controls="tk-info" aria-label="View info" title="View info" className={`inline-flex size-8 items-center justify-center rounded-md border transition-colors hover:bg-accent ${infoOpen ? "border-foreground bg-accent" : ""}`}>
+                <Info className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          </div>
+          {t && (
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="min-w-0">
+                <Title key={t.subject} ticket={t} editable={canEditText} busy={busy === "title"} onSave={(subject) => change("title", () => updateTicketAction(t.id, { subject }))} />
+              </div>
+              <span className="shrink-0">
+                <PriorityTag priority={t.priority as Priority} />
+              </span>
+            </div>
+          )}
+          {t && (
+            <p className="flex min-w-0 items-center gap-2 pr-8 text-sm text-muted-foreground">
+              Raised by <span className="min-w-0 text-foreground"><PersonChip person={t.raisedBy} /></span>
+            </p>
+          )}
           <SheetDescription className="sr-only">Details, comments and history of this ticket.</SheetDescription>
         </SheetHeader>
 
@@ -166,9 +196,9 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
             </p>
           ) : t ? (
             <div className="grid gap-5">
-              <Title key={t.subject} ticket={t} editable={canEditText} busy={busy === "title"} onSave={(subject) => change("title", () => updateTicketAction(t.id, { subject }))} />
-
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 max-sm:grid-cols-1">
+              {/* Status, priority, who it is assigned to and the due date live behind Settings, so the ticket opens clean. */}
+              {settingsOpen && (
+                  <dl id="tk-settings" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-3 max-sm:grid-cols-1">
                 <Field label="Status">
                   <StatusControl ticket={t} busy={busy === "status"} onMove={(to, note) => change("status", () => setStatusAction(t.id, to, note), `Moved to ${STATUS_LABEL[to]}.`)} />
                 </Field>
@@ -187,17 +217,34 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
                 </Field>
                 <Field label="Assigned to">
                   {canHandle ? (
-                    <select className={selectClass} value={t.assignee?.id ?? ""} disabled={busy === "assign"} aria-label="Assigned to" onChange={(e) => change("assign", () => assignAction(t.id, e.target.value || null), e.target.value ? "Ticket assigned." : "Ticket unassigned.")}>
-                      <option value="">Unassigned</option>
-                      {t.assignee && !assignees.some((p) => p.id === t.assignee!.id) && <option value={t.assignee.id}>{t.assignee.name}</option>}
-                      {assignees.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
+                    <div className="grid gap-2">
+                      {t.assignees.length > 0 && (
+                        <ul className="flex flex-wrap gap-1.5">
+                          {t.assignees.map((p) => (
+                            <li key={p.id} className="inline-flex items-center gap-1 rounded-full border py-0.5 pl-1 pr-1.5 text-xs">
+                              <PersonChip person={p} />
+                              <button type="button" className="rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50" aria-label={`Take ${p.name} off this ticket`} disabled={busy === "assign"} onClick={() => change("assign", () => setAssigneesAction(t.id, t.assignees.filter((x) => x.id !== p.id).map((x) => x.id)), "Ticket updated.")}>
+                                <X className="size-3" aria-hidden="true" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <select className={selectClass} value="" disabled={busy === "assign"} aria-label={t.assignees.length > 0 ? "Add another person" : "Assigned to"} onChange={(e) => e.target.value && change("assign", () => setAssigneesAction(t.id, [...t.assignees.map((x) => x.id), e.target.value]), "Ticket assigned.")}>
+                        <option value="">{t.assignees.length > 0 ? "Add another person…" : "Unassigned: choose a person…"}</option>
+                        {assignees.filter((p) => !t.assignees.some((x) => x.id === p.id)).map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : t.assignees.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {t.assignees.map((p) => (
+                        <PersonChip key={p.id} person={p} />
                       ))}
-                    </select>
-                  ) : t.assignee ? (
-                    <PersonChip person={t.assignee} />
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">Not assigned yet</span>
                   )}
@@ -209,9 +256,12 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
                     <span className={isOverdue(t.dueOn, t.status, today) ? "font-medium text-red-600" : undefined}>{fmtDate(t.dueOn)}</span>
                   )}
                 </Field>
-                <Field label="Raised by">
-                  <PersonChip person={t.raisedBy} />
-                </Field>
+                  </dl>
+              )}
+
+              {/* The facts about the ticket (team, category, when, project) are behind View info. */}
+              {infoOpen && (
+              <dl id="tk-info" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border p-3 max-sm:grid-cols-1">
                 <Field label="Department">{t.department}</Field>
                 <Field label="Category">{t.category}</Field>
                 <Field label="Created">{fmtDateTime(t.createdAt)}</Field>
@@ -223,6 +273,7 @@ function DrawerBody({ id, today, onChanged }: { id: string; today: string; onCha
                   </Field>
                 )}
               </dl>
+              )}
 
               {t.status === "resolved" && t.me.raiser && (
                 <div className="grid gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40">
@@ -275,7 +326,7 @@ function Title({ ticket, editable, busy, onSave }: { ticket: TicketDetail; edita
       <Label htmlFor="tk-title" className="sr-only">
         Title
       </Label>
-      <Input id="tk-title" value={value} maxLength={150} disabled={busy} onChange={(e) => setValue(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-auto border-transparent px-1 py-1 text-xl font-semibold shadow-none hover:border-input focus-visible:border-ring" />
+      <Input id="tk-title" value={value} maxLength={150} disabled={busy} onChange={(e) => setValue(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-auto min-w-24 max-w-full border-transparent px-1 py-0.5 text-xl font-semibold shadow-none [field-sizing:content] hover:border-input focus-visible:border-ring md:text-xl" />
     </div>
   );
 }

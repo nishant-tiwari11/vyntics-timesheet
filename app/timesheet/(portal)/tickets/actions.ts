@@ -21,6 +21,7 @@ import {
   setStatus,
   setSubtask,
   ticketAssignees,
+  setAssignees,
   ticketPeople,
   updateTicket,
   type Category,
@@ -103,6 +104,9 @@ export async function setStatusAction(id: string, to: string, note?: string): Pr
 }
 export async function assignAction(id: string, assignee: string | null): Promise<Result> {
   return run(() => assignTicket(id, assignee));
+}
+export async function setAssigneesAction(id: string, people: string[]): Promise<Result> {
+  return run(() => setAssignees(id, Array.isArray(people) ? people : []));
 }
 export async function updateTicketAction(id: string, changes: Changes): Promise<Result> {
   return run(() => updateTicket(id, changes));

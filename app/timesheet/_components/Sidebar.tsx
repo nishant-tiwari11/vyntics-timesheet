@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronsLeft, ChevronsRight, LogOut } from "lucide-react";
 import { signOut } from "../actions";
 import logo from "../login/vyntics-logo.png";
+import { SIDE_AUTO_EVENT } from "./CollapseMenu";
 import NavLinks from "./NavLinks";
 import { UserAvatar } from "./UserAvatar";
 import { clearLocalCache } from "@/lib/client/localCache";
@@ -51,11 +52,26 @@ const COOKIE = "ts-side";
 // The desktop sidebar. A button at the bottom folds it down to icons (and back); the choice is kept in a cookie, so the page
 // is drawn the right way round from the start with no flicker. On a phone it is replaced by a drawer (MobileNav).
 export function Sidebar({ user, initialCollapsed }: { user: SideUser; initialCollapsed: boolean }) {
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [saved, setSaved] = useState(initialCollapsed);
+  // A page that wants the whole width (the ticket dashboard) folds the menu while it is open, without changing the saved choice.
+  const [auto, setAuto] = useState(false);
+  const collapsed = saved || auto;
+
+  useEffect(() => {
+    const on = (e: Event) => setAuto((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener(SIDE_AUTO_EVENT, on);
+    return () => window.removeEventListener(SIDE_AUTO_EVENT, on);
+  }, []);
 
   function toggle() {
     const next = !collapsed;
-    setCollapsed(next);
+    if (auto) {
+      // Opening a menu that was folded by the page: just open it for now, the saved choice stays as it was.
+      setAuto(false);
+      setSaved(next);
+      return;
+    }
+    setSaved(next);
     document.cookie = `${COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; SameSite=Lax`;
   }
 

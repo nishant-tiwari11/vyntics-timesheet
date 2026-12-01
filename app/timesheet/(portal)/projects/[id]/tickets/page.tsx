@@ -1,3 +1,4 @@
+import CollapseMenu from "@/app/timesheet/_components/CollapseMenu";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -38,6 +39,7 @@ export default async function MyProjectTicketsPage({ params }: { params: Promise
 
   return (
     <div className="ts-fullbleed">
+      <CollapseMenu />
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2.5">
         <Link href={projectHref(project)} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm hover:bg-accent">
           <ArrowLeft className="size-4" aria-hidden="true" /> Back to project
