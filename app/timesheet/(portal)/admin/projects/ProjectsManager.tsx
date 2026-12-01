@@ -12,9 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORY_HINT, CATEGORY_LABEL, CATEGORY_ORDER, type ProjectCategory } from "@/lib/timesheet/projectCategories";
-import { addProjectAction, renameProjectAction, setProjectActiveAction, setProjectCategoryAction, type ProjectResult } from "./actions";
+import { addProjectAction, renameProjectAction, setProjectActiveAction, setProjectCategoryAction, setProjectMembersAction, type ProjectResult } from "./actions";
+import { PeoplePicker, type Person } from "./PeoplePicker";
 
-export type ProjectView = { id: string; name: string; active: boolean; category: ProjectCategory; entries: number; hours: number; lastUsed: string };
+export type ProjectView = { id: string; name: string; active: boolean; category: ProjectCategory; entries: number; hours: number; lastUsed: string; members: string[] };
 
 const ICON: Record<ProjectCategory, typeof Briefcase> = { client: Briefcase, internal: Building2, other: MoreHorizontal };
 const ADD_LABEL: Record<ProjectCategory, string> = { client: "Add client project", internal: "Add internal project", other: "Add project" };
@@ -24,13 +25,15 @@ const PLACEHOLDER: Record<ProjectCategory, string> = { client: "For example: Cli
 // entries and hours, an eye to see every work log entry for it, and a gear for its settings (category, rename, archive).
 // A project is never deleted: archiving stops it being chosen for new entries but leaves old time logs alone. It can be renamed
 // only while nothing is logged against it (the database refuses otherwise).
-export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
+export function ProjectsManager({ projects, people, peopleReady }: { projects: ProjectView[]; people: Person[]; peopleReady: boolean }) {
   const router = useRouter();
   const [adding, setAdding] = useState<ProjectCategory | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<ProjectView | null>(null);
   const [newName, setNewName] = useState("");
+  const [newPeople, setNewPeople] = useState<string[]>([]);
+  const [draftPeople, setDraftPeople] = useState<string[]>([]);
 
   async function run(task: () => Promise<ProjectResult>, then?: () => void) {
     setBusy(true);
@@ -47,7 +50,7 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
   // The dialog shows the latest values after a refresh.
   const current = editing ? (projects.find((p) => p.id === editing.id) ?? editing) : null;
 
-  const row = (p: ProjectView) => <ProjectRowView key={p.id} p={p} onSettings={() => (setEditing(p), setNewName(p.name))} />;
+  const row = (p: ProjectView) => <ProjectRowView key={p.id} p={p} showPeople={peopleReady} onSettings={() => (setEditing(p), setNewName(p.name), setDraftPeople(p.members))} />;
 
   return (
     <div className="grid gap-5">
@@ -82,7 +85,7 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
                   <p className="text-sm text-muted-foreground">{CATEGORY_HINT[cat]}</p>
                 </div>
               </div>
-              <Button type="button" size="sm" variant="outline" className="max-md:min-h-11" onClick={() => (setAdding(cat), setName(""))}>
+              <Button type="button" size="sm" variant="outline" className="max-md:min-h-11" onClick={() => (setAdding(cat), setName(""), setNewPeople([]))}>
                 <FolderPlus aria-hidden="true" /> {ADD_LABEL[cat]}
               </Button>
             </div>
@@ -104,7 +107,7 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
       })}
 
       <Dialog open={adding !== null} onOpenChange={(o) => !o && !busy && setAdding(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{adding ? ADD_LABEL[adding] : "Add project"}</DialogTitle>
             <DialogDescription>{adding ? `It will appear under ${CATEGORY_LABEL[adding]} when people log time.` : ""}</DialogDescription>
@@ -113,13 +116,20 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
             className="grid gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (adding) void run(() => addProjectAction(name, adding), () => setAdding(null));
+              if (adding) void run(() => addProjectAction(name, adding, peopleReady ? newPeople : []), () => setAdding(null));
             }}
           >
             <div className="grid gap-1.5">
               <Label htmlFor="new-project">Name</Label>
               <Input id="new-project" value={name} maxLength={60} placeholder={adding ? PLACEHOLDER[adding] : ""} disabled={busy} onChange={(e) => setName(e.target.value)} autoFocus />
             </div>
+            {peopleReady && (
+              <div className="grid gap-1.5">
+                <Label>People on this project</Label>
+                <p className="text-xs text-muted-foreground">Only the people you tick will see this project and its ticket dashboard. You can add more later from its settings.</p>
+                <PeoplePicker people={people} value={newPeople} onChange={setNewPeople} disabled={busy} />
+              </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" disabled={busy} onClick={() => setAdding(null)}>
                 Cancel
@@ -133,7 +143,7 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
       </Dialog>
 
       <Dialog open={!!current} onOpenChange={(o) => !o && !busy && setEditing(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           {current && (
             <>
               <DialogHeader>
@@ -171,6 +181,17 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
                   {current.entries > 0 && <p className="text-xs text-muted-foreground">It has time logged to it, so it can&apos;t be renamed. Archive it and add a new project instead.</p>}
                 </div>
 
+                {peopleReady && (
+                  <div className="grid gap-1.5 border-t pt-4">
+                    <p className="text-sm font-medium">People on this project</p>
+                    <p className="text-xs text-muted-foreground">Only these people see this project and its ticket dashboard, and a ticket on it can only be assigned to them. Admins always see everything.</p>
+                    <PeoplePicker people={people} value={draftPeople} onChange={setDraftPeople} disabled={busy} />
+                    <Button type="button" className="w-fit" disabled={busy || sameSet(draftPeople, current.members)} onClick={() => void run(() => setProjectMembersAction(current.id, draftPeople))}>
+                      Save people
+                    </Button>
+                  </div>
+                )}
+
                 <div className="grid gap-1.5 border-t pt-4">
                   <p className="text-sm font-medium">{current.active ? "Archive" : "Restore"}</p>
                   <p className="text-xs text-muted-foreground">
@@ -202,7 +223,9 @@ export function ProjectsManager({ projects }: { projects: ProjectView[] }) {
   );
 }
 
-function ProjectRowView({ p, onSettings }: { p: ProjectView; onSettings: () => void }) {
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+function ProjectRowView({ p, onSettings, showPeople }: { p: ProjectView; onSettings: () => void; showPeople: boolean }) {
   return (
     <li className={`flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-3 ${p.active ? "" : "text-muted-foreground"}`}>
       <p className="flex min-w-40 flex-1 items-center gap-2 font-medium">
@@ -210,6 +233,12 @@ function ProjectRowView({ p, onSettings }: { p: ProjectView; onSettings: () => v
         {!p.active && <Badge variant="outline">Archived</Badge>}
       </p>
       <dl className="flex items-center gap-6 text-sm tabular-nums">
+        {showPeople && (
+          <div className="text-right">
+            <dt className="text-xs text-muted-foreground">People</dt>
+            <dd className="font-medium">{p.members.length}</dd>
+          </div>
+        )}
         <div className="text-right">
           <dt className="text-xs text-muted-foreground">Entries</dt>
           <dd className="font-medium">{p.entries}</dd>

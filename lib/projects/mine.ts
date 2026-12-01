@@ -2,7 +2,8 @@ import "server-only";
 import { db, requireUser } from "@/lib/timesheet/auth";
 import { todayInOffice } from "@/lib/timesheet/dates";
 import { logError } from "@/lib/timesheet/log";
-import { listProjects, type ProjectRow } from "@/lib/timesheet/projectList";
+import { type ProjectRow } from "@/lib/timesheet/projectList";
+import { visibleProjects } from "./members";
 
 // "My projects": every project, like the admin's list, with what you did on each. Everything is read as you (your own time logs, and
 // the tickets the database lets you see), so nobody sees anyone else's hours here.
@@ -25,7 +26,7 @@ export async function listMyProjects(): Promise<MyProject[]> {
   const month = todayInOffice().slice(0, 7);
 
   const [projects, logs, tickets] = await Promise.all([
-    listProjects(),
+    visibleProjects(),
     supabase.from("work_logs").select("project, hours, log_date").eq("user_id", me.id).neq("status", "rejected").limit(10000),
     // The tickets you can see (the database decides). Before the ticket tables exist there are none.
     supabase.from("tickets" as never).select("project, status").not("project", "is", null).limit(5000),
@@ -96,7 +97,7 @@ export async function listMyEntries(projectName: string): Promise<{ entries: MyE
 
 /** One of the projects (by its id), with what you did on it, even if you haven't logged on it yet. Null when there is no such project. */
 export async function getMyProject(id: string): Promise<MyProject | null> {
-  const project = (await listProjects()).find((p) => p.id === id);
+  const project = (await visibleProjects()).find((p) => p.id === id);
   if (!project) return null;
   const mine = (await listMyProjects()).find((p) => p.id === id);
   return mine ?? { ...project, hours: 0, monthHours: 0, entries: 0, lastUsed: null, tickets: { open: 0, total: 0 } };

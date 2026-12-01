@@ -1,5 +1,6 @@
 "use server";
 
+import { visibleProjects } from "@/lib/projects/members";
 import { revalidatePath } from "next/cache";
 import { projectNamesAction } from "../worklog/actions";
 import type { BoardCard } from "@/lib/tickets/board";
@@ -44,8 +45,10 @@ const refresh = () => revalidatePath("/timesheet/tickets", "layout");
 
 export async function raiseFormDataAction(): Promise<Result<{ categories: Category[]; projects: string[]; logs: MyLog[] }>> {
   try {
-    const [categories, projects, logs] = await Promise.all([listCategories(), projectNamesAction(), myRecentLogs().catch(() => [] as MyLog[])]);
-    return { ok: true, categories, projects: projects.ok ? projects.projects : [], logs };
+    const [categories, projects, mine, logs] = await Promise.all([listCategories(), projectNamesAction(), visibleProjects(), myRecentLogs().catch(() => [] as MyLog[])]);
+    // A ticket can only be about a project you are on (an admin can pick any).
+    const allowed = new Set(mine.map((p) => p.name));
+    return { ok: true, categories, projects: projects.ok ? projects.projects.filter((n) => allowed.has(n)) : [], logs };
   } catch (e) {
     return fail(e);
   }

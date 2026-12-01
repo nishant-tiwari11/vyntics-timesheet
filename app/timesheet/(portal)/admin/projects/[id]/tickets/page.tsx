@@ -29,7 +29,7 @@ export default async function ProjectTicketsPage({ params }: { params: Promise<{
   let people: { id: string; name: string }[] = [];
   let error: string | null = null;
   try {
-    [board, categories, people] = await Promise.all([listBoard(project.name), listCategories(), assignablePeople()]);
+    [board, categories, people] = await Promise.all([listBoard(project.name), listCategories(), assignablePeople(project.name)]);
   } catch (e) {
     if (!(e instanceof TimesheetError)) logError("project tickets", e);
     error = e instanceof TimesheetError ? e.message : "Something went wrong. Please try again.";

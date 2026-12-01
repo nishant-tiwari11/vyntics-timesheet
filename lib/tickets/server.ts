@@ -6,6 +6,7 @@ import { TimesheetError, toError } from "@/lib/timesheet/errors";
 import { logError } from "@/lib/timesheet/log";
 import { todayInOffice } from "@/lib/timesheet/dates";
 import { safeFileName } from "@/lib/expenses/billFile";
+import { projectPeople } from "@/lib/projects/members";
 import type { BoardCard } from "./board";
 import { FILE_MAX_BYTES, FILES_PER_TICKET, FILE_TYPES_TEXT, isPriority, isStatus, mentionIds, sniffFile, type Person, type Priority, type Status, type TicketRow } from "./model";
 
@@ -256,6 +257,15 @@ export async function ticketPeople(id: string): Promise<{ id: string; name: stri
 export async function ticketAssignees(id: string): Promise<{ id: string; name: string }[]> {
   assertId(id, "ticket");
   const me = await requireUser();
+  // A ticket that belongs to a project can only go to the people on that project (the database enforces it too).
+  const { data } = await (await db()).from("tickets" as never).select("project").eq("id", id).maybeSingle();
+  const project = (data as unknown as { project: string | null } | null)?.project ?? null;
+  if (project) {
+    const members = await projectPeople(project);
+    if (me.role === "admin") return members;
+    const can = new Set((await ticketPeople(id)).filter((p) => p.canHandle).map((p) => p.id));
+    return members.filter((p) => can.has(p.id));
+  }
   if (me.role === "admin") return assignablePeople();
   return (await ticketPeople(id)).filter((p) => p.canHandle).map((p) => ({ id: p.id, name: p.name }));
 }
@@ -431,10 +441,11 @@ export async function moveTicket(id: string, to: string | null, note: string | n
   await rpc(await db(), "ticket_move", { p_id: id, p_to: to, p_note: note, p_position: position }, "Couldn't move the ticket. Please try again.");
 }
 
-/** The people a ticket can be assigned to when it is created (admins only; everyone else gets none). */
-export async function assignablePeople(): Promise<{ id: string; name: string }[]> {
+/** The people a ticket can be assigned to when it is created (admins only; everyone else gets none). For a project, only the people on it. */
+export async function assignablePeople(project?: string): Promise<{ id: string; name: string }[]> {
   const me = await requireUser();
   if (me.role !== "admin") return [];
+  if (project) return projectPeople(project);
   const supabase = await db();
   const { data, error } = await supabase.from("profiles").select("id, full_name, email").eq("status", "active").neq("role", "viewer").order("full_name").limit(500);
   if (error) throw toError(error, "Couldn't load the people. Please try again.");
