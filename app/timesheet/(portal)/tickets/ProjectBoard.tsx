@@ -12,10 +12,10 @@ import { COLUMNS, columnCards, matches, parseFilter, positionBetween, VIEWS, typ
 import { columnOf, isOverdue, noteNeeded, PRIORITY_LABEL, PRIORITY_TONE, routeTo, STATUS_LABEL, targetStatus, ticketCode, type Status } from "@/lib/tickets/model";
 import type { Category } from "@/lib/tickets/server";
 import { UserAvatar } from "../../_components/UserAvatar";
-import { assignAction, boardAction, moveTicketAction, ticketAssigneesAction } from "./actions";
+import { boardAction, moveTicketAction, setAssigneesAction, ticketAssigneesAction } from "./actions";
 import CreateTicketDialog from "./CreateTicketDialog";
 import TicketDrawer from "./TicketDrawer";
-import { fmtDate, fmtDateTime, PriorityTag, selectClass, StatusPill } from "./parts";
+import { fmtDate, fmtDateTime, PriorityTag, StatusPill } from "./parts";
 
 type Pending =
   | { kind: "note"; card: BoardCard; to: Status; position: number }
@@ -123,7 +123,8 @@ export default function ProjectBoard({
   const [view, setView] = useState<string>("board");
   const [layoutOverride, setLayoutOverride] = useState<"board" | "table" | null>(null);
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<ColumnStatus>>(new Set());
+  // Closed starts folded (finished work you rarely need); a card can still be dropped on it, and a click opens it.
+  const [collapsed, setCollapsed] = useState<Set<ColumnStatus>>(new Set<ColumnStatus>(["closed"]));
   // The card being dragged: a floating copy follows the pointer (moved directly, not through React, so it never lags), and the place
   // it would land is shown by a dashed slot. Only the slot is React state, and it changes only when the target does.
   const [floating, setFloating] = useState<{ card: BoardCard; w: number } | null>(null);
@@ -444,7 +445,7 @@ export default function ProjectBoard({
                     if (el) colRefs.current.set(col.status, el);
                     else colRefs.current.delete(col.status);
                   }}
-                  aria-label={`Expand ${col.title}, ${list.length} tickets`} className={`flex w-11 shrink-0 flex-col items-center gap-3 rounded-xl border bg-card py-3 text-sm transition-colors hover:bg-accent/40 ${fill ? "h-full" : "min-h-[26rem]"}`}>
+                  aria-label={`Expand ${col.title}, ${list.length} tickets`} className={`flex w-11 shrink-0 flex-col items-center gap-3 rounded-xl border bg-card py-3 text-sm transition-colors hover:bg-accent/40 ${fill ? "h-full" : "min-h-[26rem]"} ${active ? "border-foreground/50 bg-accent/40" : ""} ${dragId && !target ? "opacity-50" : ""}`}>
                   <ChevronsLeftRight className="size-4 text-muted-foreground" aria-hidden="true" />
                   <StatusIcon color={col.color} fill={col.fill} />
                   <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{list.length}</span>
@@ -498,7 +499,7 @@ export default function ProjectBoard({
                       <TicketCard
                         card={c}
                         today={today}
-                        canMove={canMove || (!!assigneeCanMove && c.assigneeId === assigneeCanMove) || (moveUnlessRestricted && !c.restricted)}
+                        canMove={canMove || (!!assigneeCanMove && (c.assigneeId === assigneeCanMove || c.assignees.some((a) => a.id === assigneeCanMove))) || (moveUnlessRestricted && !c.restricted)}
                         onOpen={() => setOpenId(c.id)}
                         onPress={(e) => pressCard(e, c)}
                         onMoveTo={(to) => requestMove(c, to, columnCards(cards, to).filter((x) => x.id !== c.id).length)}
@@ -583,9 +584,14 @@ function TicketCard({
           <span title={`Raised by ${card.raisedByName}`}>
             <UserAvatar userId={card.raisedBy} name={card.raisedByName} className="size-5 border border-background text-[9px]" />
           </span>
-          {card.assigneeId && (
-            <span title={`Assigned to ${card.assigneeName}`}>
-              <UserAvatar userId={card.assigneeId} name={card.assigneeName} className="size-5 border border-background text-[9px]" />
+          {(card.assignees.length > 0 ? card.assignees : card.assigneeId ? [{ id: card.assigneeId, name: card.assigneeName ?? "" }] : []).slice(0, 3).map((a) => (
+            <span key={a.id} title={`Assigned to ${a.name}`}>
+              <UserAvatar userId={a.id} name={a.name} className="size-5 border border-background text-[9px]" />
+            </span>
+          ))}
+          {card.assignees.length > 3 && (
+            <span title={card.assignees.slice(3).map((a) => a.name).join(", ")} className="grid size-5 place-items-center rounded-full border border-background bg-muted text-[9px] font-medium">
+              +{card.assignees.length - 3}
             </span>
           )}
         </span>
@@ -704,7 +710,7 @@ function MoveDialog({ pending, onClose, onConfirm }: { pending: Pending | null; 
 
 function MoveForm({ pending, onClose, onConfirm }: { pending: Pending; onClose: () => void; onConfirm: (card: BoardCard, to: Status | null, note: string | null, position: number, extra?: Partial<BoardCard>) => Promise<boolean> }) {
   const [note, setNote] = useState("");
-  const [person, setPerson] = useState("");
+  const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[] | null>(pending.kind === "assign" ? null : []);
   const [saving, setSaving] = useState(false);
 
@@ -731,20 +737,20 @@ function MoveForm({ pending, onClose, onConfirm }: { pending: Pending; onClose: 
       return;
     }
     // Assigning someone also moves the ticket to Assigned; then it is put in the place it was dropped.
-    const chosen = people?.find((p) => p.id === person);
-    if (!chosen) {
+    const chosen = (people ?? []).filter((p) => chosenIds.includes(p.id));
+    if (chosen.length === 0) {
       setSaving(false);
       return toast.error("Choose who will handle it.");
     }
-    const res = await assignAction(pending.card.id, chosen.id);
+    const res = await setAssigneesAction(pending.card.id, chosen.map((p) => p.id));
     if (!res.ok) {
       setSaving(false);
       return toast.error(res.error);
     }
-    const ok = await onConfirm(pending.card, null, null, pending.position, { status: "assigned", assigneeId: chosen.id, assigneeName: chosen.name });
+    const ok = await onConfirm(pending.card, null, null, pending.position, { status: "assigned", assigneeId: chosen[0].id, assigneeName: chosen[0].name, assignees: chosen });
     setSaving(false);
     if (ok) {
-      toast.success(`${ticketCode(pending.card.number)} assigned to ${chosen.name}.`);
+      toast.success(`${ticketCode(pending.card.number)} assigned to ${chosen.map((p) => p.name).join(", ")}.`);
       onClose();
     }
   }
@@ -753,21 +759,31 @@ function MoveForm({ pending, onClose, onConfirm }: { pending: Pending; onClose: 
     <form onSubmit={go} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>{pending.kind === "note" ? `Resolve ${ticketCode(pending.card.number)}` : `Assign ${ticketCode(pending.card.number)}`}</DialogTitle>
-        <DialogDescription>{pending.kind === "note" ? "Say what was done. The person who raised the ticket sees this and can confirm the fix." : "Choose who will handle this ticket. It moves to Assigned."}</DialogDescription>
+        <DialogDescription>{pending.kind === "note" ? "Say what was done. The person who raised the ticket sees this and can confirm the fix." : "Choose one or more people to handle this ticket. It moves to Assigned."}</DialogDescription>
       </DialogHeader>
       {pending.kind === "note" ? (
         <Textarea autoFocus rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done to fix it?" aria-label="Resolution notes" />
       ) : people === null ? (
         <div className="h-9 animate-pulse rounded-md bg-muted" aria-busy="true" />
       ) : (
-        <select className={selectClass} value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Assign to">
-          <option value="">Choose a person…</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <fieldset className="grid gap-1">
+          <legend className="sr-only">Assign to</legend>
+          <ul className="max-h-56 divide-y overflow-y-auto rounded-md border">
+            {people.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-muted-foreground">There is nobody to assign it to.</li>
+            ) : (
+              people.map((p) => (
+                <li key={p.id}>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent/50">
+                    <input type="checkbox" className="size-4 accent-foreground" checked={chosenIds.includes(p.id)} onChange={() => setChosenIds((v) => (v.includes(p.id) ? v.filter((x) => x !== p.id) : [...v, p.id]))} />
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  </label>
+                </li>
+              ))
+            )}
+          </ul>
+          <p className="text-xs text-muted-foreground">{chosenIds.length === 0 ? "Tick everyone who should work on it. The first person you tick leads it." : `${chosenIds.length} selected`}</p>
+        </fieldset>
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
@@ -816,7 +832,7 @@ function BoardTable({ cards, today, onOpen }: { cards: BoardCard[]; today: strin
                 <td className="px-3 py-2">
                   <PriorityTag priority={c.priority} />
                 </td>
-                <td className="whitespace-nowrap px-3 py-2">{c.assigneeName ?? <span className="text-muted-foreground">Unassigned</span>}</td>
+                <td className="whitespace-nowrap px-3 py-2">{c.assignees.length > 0 ? c.assignees.map((a) => a.name).join(", ") : (c.assigneeName ?? <span className="text-muted-foreground">Unassigned</span>)}</td>
                 <td className={`whitespace-nowrap px-3 py-2 ${overdue ? "font-medium text-red-600" : ""}`}>{c.dueOn ? fmtDate(c.dueOn) : <span className="text-muted-foreground">-</span>}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{fmtDateTime(c.updatedAt)}</td>
               </tr>

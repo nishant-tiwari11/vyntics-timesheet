@@ -231,6 +231,8 @@ export type TicketRow = {
   restricted: boolean;
   raisedBy: string;
   assigneeId: string | null;
+  /** Everyone it is assigned to, the lead first (empty when nobody). Filled in by the lists. */
+  assignees: { id: string; name: string }[];
   dueOn: string | null;
   createdAt: string;
   updatedAt: string;

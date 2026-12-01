@@ -6,6 +6,7 @@ import { TimesheetError, toError } from "@/lib/timesheet/errors";
 import { logError } from "@/lib/timesheet/log";
 import { todayInOffice } from "@/lib/timesheet/dates";
 import { safeFileName } from "@/lib/expenses/billFile";
+import { projectPeople } from "@/lib/projects/members";
 import type { BoardCard } from "./board";
 import { FILE_MAX_BYTES, FILES_PER_TICKET, FILE_TYPES_TEXT, isPriority, isStatus, mentionIds, sniffFile, type Person, type Priority, type Status, type TicketRow } from "./model";
 
@@ -38,6 +39,32 @@ export async function listCategories(): Promise<Category[]> {
   const { data, error } = await from(supabase, "ticket_categories").select("id, name, department, sensitive").eq("active", true).order("sort");
   if (error) throw missing(error) ? new TimesheetError(NOT_SET_UP) : toError(error, "Couldn't load the categories.");
   return data as unknown as Category[];
+}
+
+// ---------- Assignees ----------
+/** Put everyone each ticket is assigned to on its row (the lead first). Before step 53 there is only the lead. */
+async function fillAssignees(supabase: Client, rows: TicketRow[], names: Map<string, string>): Promise<void> {
+  if (rows.length === 0) return;
+  const { data } = await from(supabase, "ticket_assignees").select("ticket_id, user_id, added_at").in("ticket_id", rows.map((r) => r.id)).limit(5000);
+  const by = new Map<string, string[]>();
+  for (const a of ((data ?? []) as unknown as { ticket_id: string; user_id: string; added_at: string }[]).sort((x, y) => x.added_at.localeCompare(y.added_at))) {
+    const list = by.get(a.ticket_id) ?? [];
+    list.push(a.user_id);
+    by.set(a.ticket_id, list);
+  }
+  const extra = [...new Set([...by.values()].flat())].filter((id) => !names.has(id));
+  if (extra.length > 0) for (const [id, name] of await peopleMap(supabase, extra)) names.set(id, name);
+  for (const r of rows) {
+    const ids = by.get(r.id) ?? [];
+    const ordered = r.assigneeId ? [r.assigneeId, ...ids.filter((i) => i !== r.assigneeId)] : ids;
+    r.assignees = ordered.map((id) => ({ id, name: names.get(id) ?? "Unknown" }));
+  }
+}
+
+/** The ids of the tickets the signed-in person is one of the assignees of (the lead is among them). */
+async function myAssignedIds(supabase: Client, userId: string): Promise<string[]> {
+  const { data } = await from(supabase, "ticket_assignees").select("ticket_id").eq("user_id", userId).limit(5000);
+  return ((data ?? []) as unknown as { ticket_id: string }[]).map((r) => r.ticket_id);
 }
 
 // ---------- People ----------
@@ -79,6 +106,7 @@ function toRow(r: DbTicket): TicketRow {
     restricted: !!one(r.ticket_categories)?.sensitive,
     raisedBy: r.raised_by,
     assigneeId: r.assignee_id,
+    assignees: [],
     dueOn: r.due_on,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -94,7 +122,10 @@ export async function listTickets(query: ListQuery): Promise<TicketList> {
   const page = Math.max(1, Math.floor(query.page ?? 1));
   let q = from(supabase, "tickets").select(SELECT, { count: "exact" });
   if (query.scope === "mine") q = q.eq("raised_by", me.id);
-  if (query.scope === "assigned") q = q.eq("assignee_id", me.id);
+  if (query.scope === "assigned") {
+    const ids = await myAssignedIds(supabase, me.id);
+    q = ids.length > 0 ? q.or(`assignee_id.eq.${me.id},id.in.(${ids.join(",")})`) : q.eq("assignee_id", me.id);
+  }
   if (isStatus(query.status)) q = q.eq("status", query.status);
   if (isPriority(query.priority)) q = q.eq("priority", query.priority);
   if (query.category && isUuid(query.category)) q = q.eq("category_id", query.category);
@@ -108,6 +139,7 @@ export async function listTickets(query: ListQuery): Promise<TicketList> {
   if (error) throw missing(error) ? new TimesheetError(NOT_SET_UP) : toError(error, "Couldn't load the tickets. Please try again.");
   const rows = (data as unknown as DbTicket[]).map(toRow);
   const names = await peopleMap(supabase, rows.flatMap((r) => [r.raisedBy, r.assigneeId]));
+  await fillAssignees(supabase, rows, names);
   const total = count ?? rows.length;
   return {
     rows: rows.map((r) => ({ ...r, raisedByName: names.get(r.raisedBy) ?? "Unknown", assigneeName: r.assigneeId ? (names.get(r.assigneeId) ?? "Unknown") : null })),
@@ -125,7 +157,10 @@ export async function ticketSummary(scope: Scope): Promise<Summary> {
   const supabase = await db();
   let q = from(supabase, "tickets").select("status, due_on");
   if (scope === "mine") q = q.eq("raised_by", me.id);
-  if (scope === "assigned") q = q.eq("assignee_id", me.id);
+  if (scope === "assigned") {
+    const ids = await myAssignedIds(supabase, me.id);
+    q = ids.length > 0 ? q.or(`assignee_id.eq.${me.id},id.in.(${ids.join(",")})`) : q.eq("assignee_id", me.id);
+  }
   const { data, error } = await q.limit(5000);
   if (error) throw missing(error) ? new TimesheetError(NOT_SET_UP) : toError(error, "Couldn't load the tickets. Please try again.");
   const today = todayInOffice();
@@ -163,6 +198,8 @@ export type TicketDetail = {
   closedAt: string | null;
   raisedBy: Person;
   assignee: Person | null;
+  /** Everyone it is assigned to, the lead first. */
+  assignees: Person[];
   followers: Person[];
   /** What the signed-in person is to this ticket, which decides what the drawer lets them do. */
   me: { id: string; raiser: boolean; staff: boolean; admin: boolean; following: boolean };
@@ -185,7 +222,7 @@ export async function getTicket(id: string): Promise<TicketDetail | null> {
   if (!data) return null;
   const t = data as unknown as DbTicket & { description: string; project: string | null; work_log_id: string | null; resolution_notes: string | null; resolved_at: string | null; closed_at: string | null; ticket_categories: { name: string; sensitive: boolean } | { name: string; sensitive: boolean }[] | null };
 
-  const [followers, comments, files, subtasks, history, activity, staff, log] = await Promise.all([
+  const [followers, comments, files, subtasks, history, activity, staff, log, assigned] = await Promise.all([
     from(supabase, "ticket_followers").select("user_id").eq("ticket_id", id),
     from(supabase, "ticket_comments").select("id, author_id, body, internal, created_at").eq("ticket_id", id).order("created_at", { ascending: true }).limit(500),
     from(supabase, "ticket_attachments").select("id, original_filename, mime_type, size_bytes, is_screenshot, uploader_id, created_at").eq("ticket_id", id).order("created_at", { ascending: true }),
@@ -194,7 +231,10 @@ export async function getTicket(id: string): Promise<TicketDetail | null> {
     from(supabase, "ticket_activity_logs").select("id, actor_id, action, detail, created_at").eq("ticket_id", id).order("created_at", { ascending: true }).limit(300),
     supabase.rpc("ticket_is_staff" as never, { p_id: id } as never),
     t.work_log_id ? supabase.from("work_logs").select("log_date, start_time, end_time, project, hours").eq("id", t.work_log_id).maybeSingle() : Promise.resolve({ data: null }),
+    from(supabase, "ticket_assignees").select("user_id, added_at").eq("ticket_id", id).order("added_at", { ascending: true }),
   ]);
+  const asg = ((assigned.data ?? []) as unknown as { user_id: string }[]).map((a) => a.user_id);
+  const assigneeIds = t.assignee_id ? [t.assignee_id, ...asg.filter((a) => a !== t.assignee_id)] : asg;
   const fl = (followers.data ?? []) as unknown as { user_id: string }[];
   const cm = (comments.data ?? []) as unknown as { id: string; author_id: string; body: string; internal: boolean; created_at: string }[];
   const fi = (files.data ?? []) as unknown as { id: string; original_filename: string; mime_type: string; size_bytes: number; is_screenshot: boolean; uploader_id: string; created_at: string }[];
@@ -202,7 +242,7 @@ export async function getTicket(id: string): Promise<TicketDetail | null> {
   const hi = (history.data ?? []) as unknown as { id: string; from_status: string | null; to_status: string; actor_id: string | null; note: string | null; created_at: string }[];
   const ac = (activity.data ?? []) as unknown as { id: string; actor_id: string | null; action: string; detail: string | null; created_at: string }[];
 
-  const names = await peopleMap(supabase, [t.raised_by, t.assignee_id, ...fl.map((f) => f.user_id), ...cm.map((c) => c.author_id), ...fi.map((f) => f.uploader_id), ...hi.map((h) => h.actor_id), ...ac.map((a) => a.actor_id)]);
+  const names = await peopleMap(supabase, [t.raised_by, t.assignee_id, ...assigneeIds, ...fl.map((f) => f.user_id), ...cm.map((c) => c.author_id), ...fi.map((f) => f.uploader_id), ...hi.map((h) => h.actor_id), ...ac.map((a) => a.actor_id)]);
   const person = (pid: string): Person => ({ id: pid, name: names.get(pid) ?? "Unknown" });
   const wl = log.data as { log_date: string; start_time: string | null; end_time: string | null; project: string | null; hours: number } | null;
   const cat = one(t.ticket_categories) as { name: string; sensitive: boolean } | null;
@@ -229,6 +269,7 @@ export async function getTicket(id: string): Promise<TicketDetail | null> {
     closedAt: t.closed_at,
     raisedBy: person(t.raised_by),
     assignee: t.assignee_id ? person(t.assignee_id) : null,
+    assignees: assigneeIds.map(person),
     followers: fl.map((f) => person(f.user_id)),
     me: { id: me.id, raiser: t.raised_by === me.id, staff: isStaff, admin: me.role === "admin", following: fl.some((f) => f.user_id === me.id) },
     comments: cm.map((c) => ({ id: c.id, author: person(c.author_id), body: c.body, internal: c.internal, createdAt: c.created_at })),
@@ -256,6 +297,15 @@ export async function ticketPeople(id: string): Promise<{ id: string; name: stri
 export async function ticketAssignees(id: string): Promise<{ id: string; name: string }[]> {
   assertId(id, "ticket");
   const me = await requireUser();
+  // A ticket that belongs to a project can only go to the people on that project (the database enforces it too).
+  const { data } = await (await db()).from("tickets" as never).select("project").eq("id", id).maybeSingle();
+  const project = (data as unknown as { project: string | null } | null)?.project ?? null;
+  if (project) {
+    const members = await projectPeople(project);
+    if (me.role === "admin") return members;
+    const can = new Set((await ticketPeople(id)).filter((p) => p.canHandle).map((p) => p.id));
+    return members.filter((p) => can.has(p.id));
+  }
   if (me.role === "admin") return assignablePeople();
   return (await ticketPeople(id)).filter((p) => p.canHandle).map((p) => ({ id: p.id, name: p.name }));
 }
@@ -266,6 +316,15 @@ export async function setStatus(id: string, to: string, note?: string): Promise<
   if (!isStatus(to)) throw new TimesheetError("Choose a status.");
   await requireUser();
   await rpc(await db(), "ticket_set_status", { p_id: id, p_to: to, p_note: note ?? null }, "Couldn't change the status. Please try again.");
+}
+
+/** Assign a ticket to several people at once (the first is the lead); an empty list takes the assignment off. */
+export async function setAssignees(id: string, people: string[]): Promise<void> {
+  assertId(id, "ticket");
+  const ids = [...new Set(people)];
+  for (const p of ids) assertId(p, "person");
+  await requireUser();
+  await rpc(await db(), "ticket_set_assignees", { p_id: id, p_users: ids }, "Couldn't assign the ticket. Please try again.");
 }
 
 export async function assignTicket(id: string, assignee: string | null): Promise<void> {
@@ -419,7 +478,9 @@ export async function listBoard(project: string): Promise<BoardCard[]> {
   if (error) throw missing(error) ? new TimesheetError(NOT_SET_UP) : toError(error, "Couldn't load the tickets. Please try again.");
   const rows = data as unknown as (DbTicket & { position: number })[];
   const names = await peopleMap(supabase, rows.flatMap((r) => [r.raised_by, r.assignee_id]));
-  return rows.map((r) => ({ ...toRow(r), position: Number(r.position), raisedByName: names.get(r.raised_by) ?? "Unknown", assigneeName: r.assignee_id ? (names.get(r.assignee_id) ?? "Unknown") : null }));
+  const base = rows.map(toRow);
+  await fillAssignees(supabase, base, names);
+  return rows.map((r, i) => ({ ...base[i], position: Number(r.position), raisedByName: names.get(r.raised_by) ?? "Unknown", assigneeName: r.assignee_id ? (names.get(r.assignee_id) ?? "Unknown") : null }));
 }
 
 /** Drag a card: a new status (null = same column), a note when the move needs one, and its new place in the column. */
@@ -431,10 +492,11 @@ export async function moveTicket(id: string, to: string | null, note: string | n
   await rpc(await db(), "ticket_move", { p_id: id, p_to: to, p_note: note, p_position: position }, "Couldn't move the ticket. Please try again.");
 }
 
-/** The people a ticket can be assigned to when it is created (admins only; everyone else gets none). */
-export async function assignablePeople(): Promise<{ id: string; name: string }[]> {
+/** The people a ticket can be assigned to when it is created (admins only; everyone else gets none). For a project, only the people on it. */
+export async function assignablePeople(project?: string): Promise<{ id: string; name: string }[]> {
   const me = await requireUser();
   if (me.role !== "admin") return [];
+  if (project) return projectPeople(project);
   const supabase = await db();
   const { data, error } = await supabase.from("profiles").select("id, full_name, email").eq("status", "active").neq("role", "viewer").order("full_name").limit(500);
   if (error) throw toError(error, "Couldn't load the people. Please try again.");

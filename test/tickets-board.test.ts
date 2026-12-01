@@ -10,6 +10,7 @@ const card = (over: Partial<BoardCard> = {}): BoardCard => ({
   department: "IT",
   category: "IT Support",
   restricted: false,
+  assignees: [],
   raisedBy: "u-raiser",
   assigneeId: null,
   dueOn: null,

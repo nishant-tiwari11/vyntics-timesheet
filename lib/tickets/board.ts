@@ -69,10 +69,10 @@ export function matches(card: BoardCard, f: Filter, ctx: { meId: string; meName:
   if (!f.words.every((w) => hay.includes(w))) return false;
   if (f.status.length && !f.status.includes(card.status)) return false;
   if (f.priority.length && !f.priority.includes(card.priority)) return false;
-  if (f.assignee.length && !f.assignee.some((w) => sameName(card.assigneeName, w, ctx.meId, ctx.meName, card.assigneeId))) return false;
+  if (f.assignee.length && !f.assignee.some((w) => (card.assignees.length ? card.assignees : [{ id: card.assigneeId ?? "", name: card.assigneeName ?? "" }]).some((a) => sameName(a.name, w, ctx.meId, ctx.meName, a.id || null)))) return false;
   if (f.raised.length && !f.raised.some((w) => sameName(card.raisedByName, w, ctx.meId, ctx.meName, card.raisedBy))) return false;
   if (f.overdue && !isOverdue(card.dueOn, card.status, ctx.today)) return false;
-  if (f.unassigned && card.assigneeId) return false;
+  if (f.unassigned && (card.assigneeId || card.assignees.length > 0)) return false;
   return true;
 }
 

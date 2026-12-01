@@ -267,7 +267,10 @@ export default function TicketsView({
                       {r.assigneeId ? (
                         <span className="inline-flex items-center gap-2">
                           <UserAvatar userId={r.assigneeId} name={r.assigneeName} className="size-6 text-[10px]" />
-                          <span className="whitespace-nowrap text-sm">{r.assigneeName}</span>
+                          <span className="whitespace-nowrap text-sm">
+                            {r.assigneeName}
+                            {r.assignees.length > 1 && <span className="text-muted-foreground"> +{r.assignees.length - 1}</span>}
+                          </span>
                         </span>
                       ) : (
                         <span className="text-sm text-muted-foreground">Unassigned</span>

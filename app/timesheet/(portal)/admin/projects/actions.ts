@@ -26,11 +26,42 @@ async function call(fn: string, args: Record<string, unknown>, done: string): Pr
   return { ok: true, message: done };
 }
 
-export async function addProjectAction(name: string, category: string): Promise<ProjectResult> {
+const idList = (ids: unknown): string[] => (Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && isUuid(x)) : []);
+
+export async function addProjectAction(name: string, category: string, members: string[] = []): Promise<ProjectResult> {
   const n = typeof name === "string" ? name.trim() : "";
   if (!n) return { ok: false, error: "Enter the project's name." };
   const cat = category === "client" || category === "internal" ? category : "other";
-  return call("project_add", { p_name: n, p_category: cat }, `Added ${n}.`);
+  const me = await getCurrentUser();
+  if (!me) return { ok: false, error: "Please sign in again." };
+  if (me.role !== "admin") return { ok: false, error: "Only admins can do that." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("project_add" as never, { p_name: n, p_category: cat } as never);
+  if (error) {
+    logError("projects: project_add", error);
+    return { ok: false, error: error.code === "P0001" ? error.message : "Something went wrong. Please try again." };
+  }
+  const ids = idList(members);
+  let note = `Added ${n}.`;
+  if (ids.length > 0 && typeof data === "string") {
+    const set = await supabase.rpc("project_set_members" as never, { p_id: data, p_users: ids } as never);
+    if (set.error) {
+      logError("projects: project_set_members", set.error);
+      note = `Added ${n}, but the people couldn't be added. Open its settings to add them.`;
+    } else note = `Added ${n} with ${ids.length} ${ids.length === 1 ? "person" : "people"}.`;
+  }
+  forgetProjects();
+  for (const path of ["/timesheet/admin/projects", "/timesheet/admin/audit", "/timesheet/worklog", "/timesheet/dashboard", "/timesheet/projects"]) revalidatePath(path);
+  return { ok: true, message: note };
+}
+
+/** Admin: the people on a project (this is the whole list; anyone left out is taken off). */
+export async function setProjectMembersAction(id: string, members: string[]): Promise<ProjectResult> {
+  if (!isUuid(id)) return { ok: false, error: "That project could not be found." };
+  const res = await call("project_set_members", { p_id: id, p_users: idList(members) }, "People saved.");
+  if (!res.ok && res.error.startsWith("Projects aren't set up")) return { ok: false, error: "Project people aren't set up yet. Run supabase/step52_project_members.sql in Supabase." };
+  revalidatePath("/timesheet/projects");
+  return res;
 }
 
 export async function setProjectCategoryAction(id: string, category: string): Promise<ProjectResult> {

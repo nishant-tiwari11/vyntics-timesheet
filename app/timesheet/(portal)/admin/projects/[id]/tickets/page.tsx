@@ -1,3 +1,4 @@
+import CollapseMenu from "@/app/timesheet/_components/CollapseMenu";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -29,7 +30,7 @@ export default async function ProjectTicketsPage({ params }: { params: Promise<{
   let people: { id: string; name: string }[] = [];
   let error: string | null = null;
   try {
-    [board, categories, people] = await Promise.all([listBoard(project.name), listCategories(), assignablePeople()]);
+    [board, categories, people] = await Promise.all([listBoard(project.name), listCategories(), assignablePeople(project.name)]);
   } catch (e) {
     if (!(e instanceof TimesheetError)) logError("project tickets", e);
     error = e instanceof TimesheetError ? e.message : "Something went wrong. Please try again.";
@@ -37,6 +38,7 @@ export default async function ProjectTicketsPage({ params }: { params: Promise<{
 
   return (
     <div className="ts-fullbleed">
+      <CollapseMenu />
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2.5">
         <Link href={`/timesheet/admin/projects/${project.id}`} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm hover:bg-accent">
           <ArrowLeft className="size-4" aria-hidden="true" /> Back to project
