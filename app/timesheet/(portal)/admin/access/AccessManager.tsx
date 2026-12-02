@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { registerInnerBack } from "@/lib/client/innerBack";
 import { UserAvatar } from "../../../_components/UserAvatar";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -420,6 +421,11 @@ function Row({ row, managers }: { row: AccessRow; managers: Managers }) {
 
 export default function AccessManager({ rows, managers }: { rows: AccessRow[]; managers: Managers }) {
   const [view, setView] = useState<"current" | "removed">("current");
+  // On the list of removed people, the Back button at the top returns to the current people.
+  useEffect(() => {
+    if (view === "current") return;
+    return registerInnerBack(() => setView("current"));
+  }, [view]);
   const [q, setQ] = useState("");
   const [role, setRole] = useState<string>(ALL);
   const [status, setStatus] = useState<string>(ALL);

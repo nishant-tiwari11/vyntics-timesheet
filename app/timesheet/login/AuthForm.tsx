@@ -29,6 +29,14 @@ export default function AuthForm({ initialError }: { initialError?: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
 
+  // Coming back to this page with the browser's Back button (from Google, or from a failed sign-in) can show it exactly as it was left,
+  // with the button stuck on "Opening Google..." and disabled. Make it clickable again whenever the page is shown.
+  useEffect(() => {
+    const show = () => setLoading(false);
+    window.addEventListener("pageshow", show);
+    return () => window.removeEventListener("pageshow", show);
+  }, []);
+
   async function onGoogle() {
     setError(null);
     setLoading(true);

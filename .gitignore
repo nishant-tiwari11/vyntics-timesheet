@@ -8,3 +8,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# local dev server log
+.dev-new.log
