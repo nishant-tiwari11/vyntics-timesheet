@@ -124,7 +124,7 @@ async function loadMarks(db: Db, note: string): Promise<Set<string>> {
 
 /**
  * Send one message into the person's own thread; a failure is recorded and never stops the others. The first time someone gets a
- * message, their thread is started with a heading ("VIPUL - TIMESHEET UPDATES") and their message goes in as a reply to it.
+ * message, their thread is started with a heading ("ASHA - TIMESHEET UPDATES") and their message goes in as a reply to it.
  * `column` is the profile stamp that says "sent today"; null for a message that must not use up another message's slot.
  */
 async function deliver(

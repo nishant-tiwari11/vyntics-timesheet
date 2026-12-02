@@ -5,15 +5,15 @@ import { checkLetter } from "@/lib/offers/check";
 import { buildLetterPdf } from "@/lib/offers/pdf";
 import { DEFAULT_COMPANY, emptyLetter } from "@/lib/offers/types";
 
-const company = { ...DEFAULT_COMPANY, gstin: "08EIGPM6800Q1ZN", city: "Jaipur Rajasthan", registeredAddress: "Agra Road, Jaipur", signatoryName: "Arun Mudgal", signatoryTitle: "Founder" };
+const company = { ...DEFAULT_COMPANY, gstin: "08ABCDE1234F1Z5", city: "Jaipur Rajasthan", registeredAddress: "Agra Road, Jaipur", signatoryName: "Ravi Nair", signatoryTitle: "Founder" };
 const input = {
   ...emptyLetter("2026-10-23"),
-  candidateName: "Nishant Tiwari",
-  candidateAddress: "Near Sarvoday Convent School, Main Road, Khedli Phatak, Kota, Rajasthan - 324001",
+  candidateName: "Asha Rao",
+  candidateAddress: "12 Example Street, Jaipur, Rajasthan - 302001",
   candidateEmail: "n@example.com",
   designation: "Intern",
   joiningDate: "2026-10-19",
-  reportingManager: "Arun Mudgal",
+  reportingManager: "Ravi Nair",
   phases: [
     { name: "Phase 1", startDate: "2026-10-19", endDate: "2027-01-18", isPaid: false, monthlyAmount: "", evaluationWindow: "January 2027" },
     { name: "Phase 2", startDate: "2027-01-19", endDate: "2027-07-18", isPaid: true, monthlyAmount: "12000", evaluationWindow: "July 2027" },

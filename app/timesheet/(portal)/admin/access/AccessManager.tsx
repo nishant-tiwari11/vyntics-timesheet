@@ -78,7 +78,7 @@ function AddUserDialog() {
 
   function save() {
     setError(null);
-    // A work email (ved.sharma@vyntics.com) gives the name by itself; anyone else needs a first name typed here.
+    // A work email (asha.rao@vyntics.com) gives the name by itself; anyone else needs a first name typed here.
     const fromEmail = nameFromEmail(email);
     if (!fromEmail && !first.trim()) return setError("Enter the first name. Names are only taken from work email addresses.");
     const name = first.trim() || last.trim() ? joinName(first, last) : (fromEmail?.full ?? "");
@@ -120,7 +120,7 @@ function AddUserDialog() {
                 <Input id="add-last" value={last} onChange={(e) => setLast(e.target.value)} maxLength={50} disabled={pending} placeholder={nameFromEmail(email)?.last ?? ""} />
               </div>
               <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
-                For a work address like ved.sharma@vyntics.com the name is taken from the email. For anyone else, type it here: the employee can&apos;t change it.
+                For a work address like asha.rao@vyntics.com the name is taken from the email. For anyone else, type it here: the employee can&apos;t change it.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">

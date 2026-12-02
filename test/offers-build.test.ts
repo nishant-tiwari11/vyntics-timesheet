@@ -6,20 +6,20 @@ import { emptyLetter, type CompanyInfo, type LetterBlock, type LetterData } from
 
 const company: CompanyInfo = {
   name: "Vyntics",
-  gstin: "08EIGPM6800Q1ZN",
+  gstin: "08ABCDE1234F1Z5",
   registeredAddress: "Building/Flat 72, Agra Road, Jaipur, Rajasthan 302031",
   city: "Jaipur Rajasthan",
-  signatoryName: "Arun Mudgal",
+  signatoryName: "Ravi Nair",
   signatoryTitle: "Founder",
 };
 
 const base = {
   ...emptyLetter("2026-10-23"),
-  candidateName: "Nishant Tiwari",
-  candidateAddress: "Near Sarvoday Convent School, Kota, Rajasthan - 324001",
-  candidateEmail: "Nishant1122005@gmail.com",
+  candidateName: "Asha Rao",
+  candidateAddress: "12 Example Street, Jaipur, Rajasthan - 302001",
+  candidateEmail: "asha.rao@example.com",
   candidatePhone: "7073896499",
-  reportingManager: "Arun Mudgal",
+  reportingManager: "Ravi Nair",
   joiningDate: "2026-10-19",
   designation: "Intern",
 };
@@ -105,8 +105,8 @@ describe("the letter for each engagement type", () => {
   it("phased internship: phases clause with PPO, annexure with the phases, and the full-time compensation row", () => {
     const d = doc(phased);
     expect(d.subtitle).toBe("INTERNSHIP WITH PERFORMANCE-BASED STIPEND AND PPO CONSIDERATION");
-    expect(d.party).toEqual(["Nishant Tiwari,", "Near Sarvoday Convent School, Kota, Rajasthan - 324001", "Email: Nishant1122005@gmail.com", "Phone: 7073896499"]);
-    expect(d.salutation).toBe("Dear Nishant,");
+    expect(d.party).toEqual(["Asha Rao,", "12 Example Street, Jaipur, Rajasthan - 302001", "Email: asha.rao@example.com", "Phone: 7073896499"]);
+    expect(d.salutation).toBe("Dear Asha,");
     expect(clauseTitles(d)).toEqual([
       "1. Internship Phases And Evaluation",
       "2. Responsibilities",
@@ -198,7 +198,7 @@ describe("the letter for each engagement type", () => {
   it("uses edited wording, and an empty piece falls back to the default", () => {
     const edited = mergeClauses({ responsibilities: "Do the work, {{firstName}}, for {{company}}.", ethics: "   " });
     const text = allText(doc(phased, edited));
-    expect(text).toContain("Do the work, Nishant, for Vyntics.");
+    expect(text).toContain("Do the work, Asha, for Vyntics.");
     expect(text).toContain("You are expected to act honestly"); // the empty edit fell back
   });
 
@@ -238,7 +238,7 @@ describe("editing a letter's own wording and phases (the editable preview)", () 
   it("uses wording changed for this letter only, and leaves the company wording alone", () => {
     const own = make({ ...phased, clauseOverrides: { responsibilities: "Do great work, {{firstName}}." } });
     const text = allText(buildLetter(own, company));
-    expect(text).toContain("Do great work, Nishant.");
+    expect(text).toContain("Do great work, Asha.");
     expect(text).not.toContain("You will perform tasks assigned by Vyntics");
     // another letter, and the company wording, are untouched
     expect(allText(doc(phased))).toContain("You will perform tasks assigned by Vyntics");
@@ -284,7 +284,7 @@ describe("clauses added to one letter", () => {
     expect(last.title).toBe("Working Hours");
     expect(last.custom).toBe(0);
     expect(last.n).toBe(list.length);
-    expect(last.paras[0]).toContain("Nishant");
+    expect(last.paras[0]).toContain("Asha");
   });
 
   it("ignores an empty clause but rejects a half-filled one", () => {

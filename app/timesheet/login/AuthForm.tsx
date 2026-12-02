@@ -1,15 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { COMPANY_DOMAIN, NOT_INVITED_ERROR } from "@/lib/companyEmail";
 import { InAppBrowserNotice } from "./InAppBrowserNotice";
-import { signInWithPasswordAction } from "./passwordAction";
 
 // Turn Supabase's technical messages into plain words.
 function friendlyError(message: string): string {
@@ -30,28 +26,8 @@ export default function AuthForm({ initialError }: { initialError?: string }) {
     const t = window.setTimeout(() => void import("@/lib/supabase/client"), 2000);
     return () => window.clearTimeout(t);
   }, []);
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
-
-  async function onPassword(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!email.trim() || !password) return setError("Enter your email and password.");
-    setSigningIn(true);
-    const res = await signInWithPasswordAction({ email, password });
-    if (res.ok) {
-      router.replace("/timesheet/dashboard");
-      router.refresh();
-      return;
-    }
-    setPassword("");
-    setError(res.error);
-    setSigningIn(false);
-  }
 
   async function onGoogle() {
     setError(null);
@@ -82,7 +58,7 @@ export default function AuthForm({ initialError }: { initialError?: string }) {
       <CardHeader>
         <CardTitle className="text-2xl font-semibold tracking-tight">Welcome back</CardTitle>
         <CardDescription>
-          Sign in to the Vyntics Employee Management System with your @{COMPANY_DOMAIN} Google account, or with the email and password an admin gave you.
+          Sign in to the Vyntics Employee Management System with your Google account. Company accounts (@{COMPANY_DOMAIN}) and people an admin has added can sign in.
         </CardDescription>
       </CardHeader>
 
@@ -97,26 +73,6 @@ export default function AuthForm({ initialError }: { initialError?: string }) {
           </svg>
           {loading ? "Opening Google..." : "Continue with Google"}
         </Button>
-
-        <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
-          <span className="h-px flex-1 bg-border" />
-          or
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <form onSubmit={onPassword} noValidate className="grid gap-3" aria-label="Sign in with email and password">
-          <div className="grid gap-1.5">
-            <Label htmlFor="login-email">Email</Label>
-            <Input id="login-email" type="email" autoComplete="username" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} disabled={signingIn} className="max-md:min-h-11" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="login-password">Password</Label>
-            <Input id="login-password" type="password" autoComplete="current-password" maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} disabled={signingIn} className="max-md:min-h-11" />
-          </div>
-          <Button type="submit" size="lg" className="w-full" disabled={signingIn || loading}>
-            {signingIn ? "Signing in..." : "Sign in with email"}
-          </Button>
-        </form>
 
         <div aria-live="polite">
           {error && (

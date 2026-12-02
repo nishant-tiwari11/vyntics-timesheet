@@ -72,7 +72,7 @@ async function post(url: URL, body: unknown): Promise<void> {
   throw new ChatError("Google Chat couldn't deliver the message.");
 }
 
-/** A plain text message, used to start a person's thread ("VIPUL - TIMESHEET UPDATES"). Later messages with the same key reply to it. */
+/** A plain text message, used to start a person's thread ("ASHA - TIMESHEET UPDATES"). Later messages with the same key reply to it. */
 export async function sendChatText(text: string, threadKey: string): Promise<void> {
   if (!text.trim()) throw new ChatError("The message is empty.");
   await post(hookFor(threadKey), { text });

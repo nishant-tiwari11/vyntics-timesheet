@@ -19,7 +19,7 @@ export const avatarPath = (userId: string) => `${userId.toLowerCase()}.webp`;
 /** The address the browser loads a photo from. `version` changes the address after an upload so the new photo shows at once. */
 export const avatarUrl = (userId: string, version?: string | number) => `/timesheet/avatar/${userId}${version ? `?v=${version}` : ""}`;
 
-/** "Nishant Tiwari" → "NT", "nishant" → "N", "" → "?". */
+/** "Asha Rao" → "NT", "asha" → "N", "" → "?". */
 export function initials(name: string | null | undefined): string {
   const words = String(name ?? "")
     .trim()
