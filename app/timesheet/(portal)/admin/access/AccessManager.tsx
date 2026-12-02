@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { registerInnerBack } from "@/lib/client/innerBack";
 import { UserAvatar } from "../../../_components/UserAvatar";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +79,7 @@ function AddUserDialog() {
 
   function save() {
     setError(null);
-    // A work email (ved.sharma@vyntics.com) gives the name by itself; anyone else needs a first name typed here.
+    // A work email (asha.rao@vyntics.com) gives the name by itself; anyone else needs a first name typed here.
     const fromEmail = nameFromEmail(email);
     if (!fromEmail && !first.trim()) return setError("Enter the first name. Names are only taken from work email addresses.");
     const name = first.trim() || last.trim() ? joinName(first, last) : (fromEmail?.full ?? "");
@@ -120,7 +121,7 @@ function AddUserDialog() {
                 <Input id="add-last" value={last} onChange={(e) => setLast(e.target.value)} maxLength={50} disabled={pending} placeholder={nameFromEmail(email)?.last ?? ""} />
               </div>
               <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
-                For a work address like ved.sharma@vyntics.com the name is taken from the email. For anyone else, type it here: the employee can&apos;t change it.
+                For a work address like asha.rao@vyntics.com the name is taken from the email. For anyone else, type it here: the employee can&apos;t change it.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -420,6 +421,11 @@ function Row({ row, managers }: { row: AccessRow; managers: Managers }) {
 
 export default function AccessManager({ rows, managers }: { rows: AccessRow[]; managers: Managers }) {
   const [view, setView] = useState<"current" | "removed">("current");
+  // On the list of removed people, the Back button at the top returns to the current people.
+  useEffect(() => {
+    if (view === "current") return;
+    return registerInnerBack(() => setView("current"));
+  }, [view]);
   const [q, setQ] = useState("");
   const [role, setRole] = useState<string>(ALL);
   const [status, setStatus] = useState<string>(ALL);

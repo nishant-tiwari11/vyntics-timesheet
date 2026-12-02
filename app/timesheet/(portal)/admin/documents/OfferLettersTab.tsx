@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { LetterData } from "@/lib/offers/types";
 import { ENGAGEMENT_TYPES } from "@/lib/offers/types";
 import type { OfferDetail, OfferRow, OfferSettings } from "@/lib/offers/server";
+import { registerInnerBack } from "@/lib/client/innerBack";
 import { formatInstantDate } from "@/lib/timesheet/dates";
 import { loadNewOfferAction, loadOfferAction, loadOfferListAction, loadOfferSettingsAction } from "../offers/actions";
 import { OfferEditor } from "../offers/OfferEditor";
@@ -75,6 +76,13 @@ export function OfferLettersTab({ people }: { people: { id: string; name: string
   const settings = current && "settings" in current ? current.settings : null;
 
   const back = () => setMode({ m: "list" });
+
+  // While the editor or the settings are open, the Back button at the top returns to this list.
+  const inList = mode.m === "list";
+  useEffect(() => {
+    if (inList) return;
+    return registerInnerBack(() => setMode({ m: "list" }));
+  }, [inList]);
 
   if (error) {
     return (

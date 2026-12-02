@@ -79,7 +79,7 @@ end $$;
 grant execute on function public.onboarding_reopen(uuid) to authenticated;
 
 -- ---------- 3. Names come from the work email ----------
--- ved.sharma@vyntics.com -> "Ved Sharma"; ved@vyntics.com -> "Ved". Other domains return null: an admin types the name.
+-- asha.rao@vyntics.com -> "Asha Rao"; asha@vyntics.com -> "Asha". Other domains return null: an admin types the name.
 -- NOTE: the domain is written here because the database can't read the app's constant (lib/companyEmail.ts).
 create or replace function public.name_from_email(p_email text) returns text
 language sql immutable as $$

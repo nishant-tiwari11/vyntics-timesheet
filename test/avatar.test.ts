@@ -5,8 +5,8 @@ const ID = "3f2c1d9e-8a4b-4c1e-9d7a-0b5e6f7a8b9c";
 
 describe("avatar helpers", () => {
   it("makes initials", () => {
-    expect(initials("Nishant Tiwari")).toBe("NT");
-    expect(initials("nishant")).toBe("N");
+    expect(initials("Asha Rao")).toBe("AR");
+    expect(initials("asha")).toBe("A");
     expect(initials("  Anna  Maria  Lopez ")).toBe("AL");
     expect(initials("")).toBe("?");
     expect(initials(null)).toBe("?");

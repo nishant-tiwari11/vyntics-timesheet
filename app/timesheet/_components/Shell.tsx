@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { worksInPortal, ROLE_LABEL, type Role } from "@/lib/access/config";
 import { DutyControl } from "./DutyControl";
 import { CommandPalette } from "./CommandPalette";
+import BackButton from "./BackButton";
 import { MobileNav } from "./MobileNav";
 import { Suspense } from "react";
 import { NavCountsProvider } from "./NavCounts";
@@ -44,6 +45,9 @@ export default async function Shell({
         <div className="ts-content">
           <header className="ts-topbar">
             <MobileNav user={user} />
+            <Suspense fallback={null}>
+              <BackButton isAdmin={role === "admin"} />
+            </Suspense>
             <PageTitle />
             {worksInPortal(role) && <DutyControl />}
             <CommandPalette role={role} />

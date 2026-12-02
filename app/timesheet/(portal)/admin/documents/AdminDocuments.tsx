@@ -18,6 +18,7 @@ import { UserAvatar } from "../../../_components/UserAvatar";
 import { DocumentPreviewModal, type PreviewDoc } from "../../profile/documents/DocumentPreviewModal";
 import { StatusBadge } from "../../profile/documents/DocumentList";
 import { ReviewDialog, type ReviewTarget } from "../../profile/documents/ReviewDialog";
+import { registerInnerBack } from "@/lib/client/innerBack";
 import { OfferLettersTab } from "./OfferLettersTab";
 import { loadActivityAction, setManagerSensitiveAction } from "./actions";
 import type { OnboardingRow } from "@/lib/onboarding/server";
@@ -44,6 +45,11 @@ const profileLink = (id: string) => `/timesheet/admin/access/${id}`;
 
 export function AdminDocuments({ docs, employees, truncated, today, onboarding, initialView = "action" }: { docs: AdminDoc[]; employees: EmployeeDocs[]; truncated: boolean; today: string; onboarding: OnboardingRow[]; initialView?: View }) {
   const [view, setView] = useState<View>(initialView);
+  // On any tab but the first, the Back button at the top returns to the first tab of Documents.
+  useEffect(() => {
+    if (view === "action") return;
+    return registerInnerBack(() => setView("action"));
+  }, [view]);
   // The activity list and the offer template are only read when their tab is first opened.
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
   const [lazyError, setLazyError] = useState<string | null>(null);

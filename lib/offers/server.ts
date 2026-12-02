@@ -4,7 +4,6 @@ import path from "node:path";
 import { isUuid } from "@/lib/avatar";
 import { DOC_BUCKET } from "@/lib/documents/config";
 import { sniffBill, safeFileName, BILL_MAX_BYTES } from "@/lib/expenses/billFile";
-import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { db, requireAdmin, requireUser } from "@/lib/timesheet/auth";
 import { TimesheetError, toError } from "@/lib/timesheet/errors";
@@ -201,20 +200,10 @@ export async function deleteOffer(id: string): Promise<void> {
  */
 export async function readAsset(kind: "logo" | "signature" | "seal"): Promise<Uint8Array | null> {
   const key = `templates/${kind}.png`;
-  const fetchWith = async (client: { storage: ReturnType<typeof createServiceClient>["storage"] }) => {
-    const { data, error } = await client.storage.from(DOC_BUCKET).download(key);
+  // Read with the signed-in person's own access: any signed-in person may read these three pictures (supabase/step54_no_service_key.sql).
+  try {
+    const { data, error } = await (await createClient()).storage.from(DOC_BUCKET).download(key);
     return error || !data ? null : new Uint8Array(await data.arrayBuffer());
-  };
-  // The server's own key first (it works for an employee's letter too). Where that key isn't set, such as a local copy, an admin's
-  // own sign-in can read the pictures.
-  try {
-    const found = await fetchWith(createServiceClient());
-    if (found) return found;
-  } catch {
-    /* no server key here: try the signed-in person's access */
-  }
-  try {
-    return await fetchWith(await createClient());
   } catch {
     return null;
   }

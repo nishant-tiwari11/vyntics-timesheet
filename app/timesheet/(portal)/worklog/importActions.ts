@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import ExcelJS from "exceljs";
 import { getCurrentUser } from "@/lib/supabase/getCurrentUser";
-import { createServiceClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { listEmployees } from "@/lib/timesheet/admin";
 import { TimesheetError } from "@/lib/timesheet/errors";
 import { logError } from "@/lib/timesheet/log";
@@ -134,25 +134,19 @@ export async function checkImportAction(form: FormData): Promise<ImportCheck> {
 
 export async function runImportAction(form: FormData): Promise<ImportDone> {
   try {
-    const me = await requireAdminUser();
+    await requireAdminUser();
     const { rows } = await loadFile(form);
     if (rows.length === 0) throw new TimesheetError("There is nothing new to import.");
     const imported = await adminImportLogs(rows.map((r) => ({ userId: r.userId, input: { entry: r.text, logDate: r.date, start: r.start, end: r.end, project: r.project } })));
 
-    // Write it to the audit log. This needs the server's own database key because ordinary sign-ins can't write there;
-    // it is only reached after the admin check above, and a failure here never undoes the import.
+    // Write it to the audit log through a database function that only an admin can call; a failure here never undoes the import.
     try {
       const file = form.get("file");
       const dates = rows.map((r) => r.date).sort();
-      const { error } = await createServiceClient()
-        .from("access_audit")
-        .insert({
-          actor_id: me.id,
-          actor_email: me.email,
-          action: "work_logs_imported",
-          target: `${imported} time logs`,
-          detail: `${file instanceof File ? file.name : "sheet"}: ${new Set(rows.map((r) => r.userId)).size} people, ${dates[0]} to ${dates[dates.length - 1]}`.slice(0, 300),
-        });
+      const { error } = await (await createClient()).rpc("work_logs_import_audit" as never, {
+        p_target: `${imported} time logs`,
+        p_detail: `${file instanceof File ? file.name : "sheet"}: ${new Set(rows.map((r) => r.userId)).size} people, ${dates[0]} to ${dates[dates.length - 1]}`.slice(0, 300),
+      } as never);
       if (error) logError("import work logs: audit", error);
     } catch (e) {
       logError("import work logs: audit", e);

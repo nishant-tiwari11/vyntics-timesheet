@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cellDate, cellTime, entryKey, parseImportRows, type ImportEmployee } from "@/lib/timesheet/importModel";
 
 const employees: ImportEmployee[] = [
-  { id: "u1", name: "Diya Gupta", email: "diya.gupta@vyntics.com" },
-  { id: "u2", name: "Arun Mudgal", email: "arun.mudgal@vyntics.com" },
+  { id: "u1", name: "Asha Rao", email: "asha.rao@vyntics.com" },
+  { id: "u2", name: "Ravi Nair", email: "ravi.nair@vyntics.com" },
   { id: "u3", name: "Sam Lee", email: "sam.lee@vyntics.com" },
   { id: "u4", name: "Sam Lee", email: "sam.lee2@vyntics.com" },
 ];
@@ -37,16 +37,16 @@ describe("cells", () => {
 
 describe("parseImportRows", () => {
   it("accepts a good row, by name or by email, and fixes the project's capitals", () => {
-    const r = ok(run(["Diya Gupta", "2026-11-17", "client WORK", "09:00", "11:30", 2.5, "Fixed the bug", "approved"], ["arun.mudgal@vyntics.com", "2026-11-13", "Training", "10:00", "11:00", "", "Course", ""]));
+    const r = ok(run(["Asha Rao", "2026-11-17", "client WORK", "09:00", "11:30", 2.5, "Fixed the bug", "approved"], ["ravi.nair@vyntics.com", "2026-11-13", "Training", "10:00", "11:00", "", "Course", ""]));
     expect(r.problems).toEqual([]);
     expect(r.rows).toEqual([
-      { userId: "u1", person: "Diya Gupta", date: "2026-11-17", project: "Client work", start: "09:00", end: "11:30", text: "Fixed the bug" },
-      { userId: "u2", person: "Arun Mudgal", date: "2026-11-13", project: "Training", start: "10:00", end: "11:00", text: "Course" },
+      { userId: "u1", person: "Asha Rao", date: "2026-11-17", project: "Client work", start: "09:00", end: "11:30", text: "Fixed the bug" },
+      { userId: "u2", person: "Ravi Nair", date: "2026-11-13", project: "Training", start: "10:00", end: "11:00", text: "Course" },
     ]);
   });
 
   it("uses Hours from 09:00 when there are no times", () => {
-    const r = ok(run(["Diya Gupta", "2026-11-17", "Training", "", "", 2, "Course"]));
+    const r = ok(run(["Asha Rao", "2026-11-17", "Training", "", "", 2, "Course"]));
     expect(r.rows[0]).toMatchObject({ start: "09:00", end: "11:00" });
   });
 
@@ -55,11 +55,11 @@ describe("parseImportRows", () => {
       run(
         ["Nobody", "2026-11-17", "Training", "09:00", "10:00", "", "x"],
         ["Sam Lee", "2026-11-17", "Training", "09:00", "10:00", "", "x"],
-        ["Diya Gupta", "2026-11-25", "Training", "09:00", "10:00", "", "future"],
-        ["Diya Gupta", "2026-11-17", "Secret", "09:00", "10:00", "", "x"],
-        ["Diya Gupta", "2026-11-17", "Training", "11:00", "10:00", "", "x"],
-        ["Diya Gupta", "2026-11-17", "Training", "09:00", "10:00", "", "   "],
-        ["Diya Gupta", "not a date", "Training", "09:00", "10:00", "", "x"],
+        ["Asha Rao", "2026-11-25", "Training", "09:00", "10:00", "", "future"],
+        ["Asha Rao", "2026-11-17", "Secret", "09:00", "10:00", "", "x"],
+        ["Asha Rao", "2026-11-17", "Training", "11:00", "10:00", "", "x"],
+        ["Asha Rao", "2026-11-17", "Training", "09:00", "10:00", "", "   "],
+        ["Asha Rao", "not a date", "Training", "09:00", "10:00", "", "x"],
         [null, null, null, null, null, null, null],
         ["", "", "", "", "Total", 12, "", ""],
       ),
@@ -79,7 +79,7 @@ describe("parseImportRows", () => {
   });
 
   it("reports an entry that appears twice", () => {
-    const row = ["Diya Gupta", "2026-11-17", "Training", "09:00", "10:00", "", "x"];
+    const row = ["Asha Rao", "2026-11-17", "Training", "09:00", "10:00", "", "x"];
     const r = ok(run(row, row));
     expect(r.rows).toHaveLength(1);
     expect(r.problems[0].message).toMatch(/twice/);
@@ -101,7 +101,7 @@ describe("a real Excel file", () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Work log");
     ws.addRow(HEAD);
-    const r = ws.addRow(["Diya Gupta", new Date("2026-11-17T00:00:00Z"), "Training", 0.375, 0.5, null, "Course", null]);
+    const r = ws.addRow(["Asha Rao", new Date("2026-11-17T00:00:00Z"), "Training", 0.375, 0.5, null, "Course", null]);
     r.getCell(2).numFmt = "yyyy-mm-dd";
     r.getCell(4).numFmt = "hh:mm";
     r.getCell(5).numFmt = "hh:mm";
@@ -128,7 +128,7 @@ describe("a personal sheet (Date, Day, Work Done, Hours, Work From Home)", () =>
     ["02/10/2026", "Friday", "Second part of the day", 1, "No"],
     [null, null, null, null, null],
   ];
-  const diya = employees[0];
+  const asha = employees[0];
 
   it("needs the person and the project to be chosen, and says so", () => {
     const r = parseImportRows(personal, ctx);
@@ -138,25 +138,25 @@ describe("a personal sheet (Date, Day, Work Done, Hours, Work From Home)", () =>
   });
 
   it("turns it into the current format: 09:00 start, the hours as the length, line breaks kept", () => {
-    const r = ok(parseImportRows(personal, { ...ctx, fallbackUser: diya, fallbackProject: "Client work" }));
+    const r = ok(parseImportRows(personal, { ...ctx, fallbackUser: asha, fallbackProject: "Client work" }));
     expect(r.problems).toEqual([]);
     expect(r.skippedEmpty).toBe(1);
     expect(r.ignoredColumns).toEqual([]);
     expect(r.rows.map((x) => [x.person, x.date, x.project, x.start, x.end])).toEqual([
-      ["Diya Gupta", "2026-10-01", "Client work", "09:00", "16:00"],
-      ["Diya Gupta", "2026-10-02", "Client work", "09:00", "16:00"],
-      ["Diya Gupta", "2026-10-02", "Client work", "16:00", "17:00"], // a second row on the same day follows the first
+      ["Asha Rao", "2026-10-01", "Client work", "09:00", "16:00"],
+      ["Asha Rao", "2026-10-02", "Client work", "09:00", "16:00"],
+      ["Asha Rao", "2026-10-02", "Client work", "16:00", "17:00"], // a second row on the same day follows the first
     ]);
     expect(r.rows[0].text).toBe("1. worked on the issues\n- adding audit logs\n- refined the admin panel ui\n2. worked on the career page");
   });
 
   it("finds the header row even when there are title lines above it", () => {
-    const r = ok(parseImportRows([["My timesheet"], [], ...personal], { ...ctx, fallbackUser: diya, fallbackProject: "Training" }));
+    const r = ok(parseImportRows([["My timesheet"], [], ...personal], { ...ctx, fallbackUser: asha, fallbackProject: "Training" }));
     expect(r.rows).toHaveLength(3);
   });
 
   it("reports unknown extra columns", () => {
-    const r = ok(parseImportRows([["Date", "Work Done", "Hours", "Mood"], ["01/10/2026", "x", 2, "good"]], { ...ctx, fallbackUser: diya, fallbackProject: "Training" }));
+    const r = ok(parseImportRows([["Date", "Work Done", "Hours", "Mood"], ["01/10/2026", "x", 2, "good"]], { ...ctx, fallbackUser: asha, fallbackProject: "Training" }));
     expect(r.ignoredColumns).toEqual(["Mood"]);
   });
 });
