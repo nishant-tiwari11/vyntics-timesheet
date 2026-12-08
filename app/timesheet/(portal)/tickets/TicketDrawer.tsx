@@ -369,10 +369,10 @@ function StatusControl({ ticket, busy, onMove }: { ticket: TicketDetail; busy: b
               <Label htmlFor="tk-note" className="text-xs">
                 {needs === "resolution" ? "Resolution notes (required)" : "Why is it being reopened? (required)"}
               </Label>
-              <Textarea id="tk-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={needs === "resolution" ? "What was done to fix it?" : "What is still wrong?"} />
+              <Textarea id="tk-note" rows={3} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={needs === "resolution" ? "What was done to fix it?" : "What is still wrong?"} />
             </>
           )}
-          {!needs && <Textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" aria-label="Note" />}
+          {!needs && <Textarea rows={2} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" aria-label="Note" />}
           <div className="flex gap-2">
             <Button type="button" size="sm" onClick={go} disabled={busy}>
               {busy && <Loader2 className="animate-spin" aria-hidden="true" />} Move to {STATUS_LABEL[to]}
@@ -401,7 +401,7 @@ function ReopenButton({ disabled, onReopen }: { disabled: boolean; onReopen: (no
       <Label htmlFor="tk-reopen" className="text-xs">
         What is still wrong? (required)
       </Label>
-      <Textarea id="tk-reopen" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      <Textarea id="tk-reopen" rows={3} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex gap-2">
         <Button
           type="button"
@@ -656,7 +656,7 @@ function Comments({ ticket, people, closed, busy, onPost }: { ticket: TicketDeta
       ) : (
         <div className="grid gap-2">
           <div className="relative">
-            <RichText value={text} onChange={setText} maxLength={3000} rows={3} placeholder="Write a comment. Type @ to tag someone." disabled={busy} />
+            <RichText value={text} onChange={setText} maxLength={5000} rows={3} placeholder="Write a comment. Type @ to tag someone." disabled={busy} />
             {suggestions.length > 0 && (
               <ul role="listbox" aria-label="People to tag" className="absolute right-0 left-0 z-10 mt-1 grid overflow-hidden rounded-md border bg-popover shadow-md">
                 {suggestions.map((p) => (

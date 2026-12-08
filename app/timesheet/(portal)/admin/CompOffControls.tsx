@@ -57,7 +57,7 @@ export function DecideCompOff({ id, who, day, reapproval = false }: { id: string
           </DialogHeader>
           <div className="grid gap-1.5">
             <Label htmlFor="co-note">Note (optional)</Label>
-            <Textarea id="co-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} disabled={pending} />
+            <Textarea id="co-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={5000} disabled={pending} />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setMode(null)} disabled={pending}>

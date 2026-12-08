@@ -195,7 +195,7 @@ export async function createRequest(input: { workDate: string; hours: number; re
   const hours = Number(input.hours);
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) throw new TimesheetError("Enter the hours you worked, between 0 and 24.");
   const reason = String(input.reason ?? "").trim();
-  if (reason.length > 500) throw new TimesheetError("Keep the reason to 500 characters or fewer.");
+  if (reason.length > 5000) throw new TimesheetError("Keep the reason to 5000 characters or fewer.");
 
   const me = await requireUser();
   if (date > todayInOffice()) throw new TimesheetError("You can only ask for comp-off for a day you have already worked.");
@@ -282,14 +282,14 @@ export async function decide(id: string, decision: "approved" | "rejected", note
         throw new TimesheetError("This person has already booked leave with this comp-off, so it can't be reduced. Keep the original instead.");
       }
     }
-    const { error: reError } = await supabase.rpc("comp_off_decide_reapproval", { p_id: id, p_approve: decision === "approved", p_note: note.trim().slice(0, 500) });
+    const { error: reError } = await supabase.rpc("comp_off_decide_reapproval", { p_id: id, p_approve: decision === "approved", p_note: note.trim().slice(0, 5000) });
     if (reError) throw toError(reError, "Couldn't save your decision. Please try again.");
     return;
   }
 
   const { data, error } = await supabase
     .from("comp_off_requests")
-    .update({ status: decision, admin_note: note.trim().slice(0, 500) || null })
+    .update({ status: decision, admin_note: note.trim().slice(0, 5000) || null })
     .eq("id", id)
     .eq("status", "pending")
     .select("id")

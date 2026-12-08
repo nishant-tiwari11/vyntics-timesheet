@@ -141,7 +141,7 @@ export async function saveMyClaim(input: ClaimInput): Promise<string> {
   const date = assertDate(input.date, "expense date");
   if (date > todayInOffice()) throw new TimesheetError("The expense date can't be in the future.");
   const description = String(input.description ?? "").trim();
-  if (!description || description.length > 300) throw new TimesheetError("Describe the expense in up to 300 characters.");
+  if (!description || description.length > 5000) throw new TimesheetError("Describe the expense in up to 5000 characters.");
   if (!Number.isInteger(input.amount) || input.amount <= 0 || input.amount >= MAX_PAISE) throw new TimesheetError("Enter an amount greater than zero, like 450 or 450.50.");
 
   const supabase = await db();
@@ -257,7 +257,7 @@ export async function approveClaim(id: string, amount: number, month: string, no
   if (!isMonthKey(month)) throw new TimesheetError("Choose the payroll month.");
   await requireAdmin();
   const supabase = await db();
-  const { data, error } = await supabase.rpc("expense_approve", { p_claim: id, p_amount: amount, p_month: month, p_note: String(note ?? "").slice(0, 300) });
+  const { data, error } = await supabase.rpc("expense_approve", { p_claim: id, p_amount: amount, p_month: month, p_note: String(note ?? "").slice(0, 5000) });
   if (error) throw toError(error, "Couldn't approve the expense. Please try again.");
   return data === "added_to_payroll" ? "added_to_payroll" : "approved";
 }
@@ -265,7 +265,7 @@ export async function approveClaim(id: string, amount: number, month: string, no
 export async function rejectClaim(id: string, note: string): Promise<void> {
   assertId(id, "expense");
   const why = String(note ?? "").trim();
-  if (why.length < 3 || why.length > 300) throw new TimesheetError("Write the reason for rejecting, from 3 to 300 characters.");
+  if (why.length < 3 || why.length > 5000) throw new TimesheetError("Write the reason for rejecting, from 3 to 5000 characters.");
   await requireAdmin();
   const supabase = await db();
   const { error } = await supabase.rpc("expense_reject", { p_claim: id, p_note: why });

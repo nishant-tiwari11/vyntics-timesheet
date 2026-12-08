@@ -5,7 +5,8 @@ import { assertDate, TimesheetError } from "@/lib/timesheet/errors";
 import { logError } from "@/lib/timesheet/log";
 import { requireUser } from "@/lib/timesheet/auth";
 import { copyLogsToToday, getLogHints, listMyLogsOnDate, type LogHints } from "@/lib/timesheet/logs";
-import { activeProjectNames } from "@/lib/timesheet/projectList";
+import { activeProjectNames, forgetProjects } from "@/lib/timesheet/projectList";
+import { createClient } from "@/lib/supabase/server";
 
 // Small helpers for the Work log page and its add form. Every one of them works only on the signed-in user's own entries.
 
@@ -22,6 +23,27 @@ export async function projectNamesAction(): Promise<Result<{ projects: string[] 
   try {
     await requireUser();
     return { ok: true, projects: await activeProjectNames() };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Add a new project from the Work log page. The database checks who may, and writes it to the audit log. */
+export async function addOwnProjectAction(name: string): Promise<Result<{ name: string }>> {
+  try {
+    await requireUser();
+    const n = typeof name === "string" ? name.trim() : "";
+    if (!n) return { ok: false, error: "Enter the project's name." };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("project_add_own" as never, { p_name: n } as never);
+    if (error) {
+      logError("work log: project_add_own", error);
+      const missing = ["42883", "PGRST202"].includes(error.code ?? "");
+      return { ok: false, error: error.code === "P0001" ? error.message : missing ? "Adding projects isn't set up yet. Ask an admin." : "Something went wrong. Please try again." };
+    }
+    forgetProjects();
+    for (const path of ["/timesheet/worklog", "/timesheet/dashboard", "/timesheet/projects", "/timesheet/admin/projects"]) revalidatePath(path);
+    return { ok: true, name: n };
   } catch (e) {
     return fail(e);
   }

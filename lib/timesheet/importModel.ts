@@ -16,7 +16,7 @@ export type ParsedSheet = { rows: ImportRow[]; problems: RowProblem[]; skippedEm
 
 export const MAX_IMPORT_ROWS = 500;
 /** The longest description an import accepts (the database allows 2000). */
-export const TEXT_MAX = 2000;
+export const TEXT_MAX = 5000;
 const EARLIEST = "2020-01-01";
 const DEFAULT_START = "09:00";
 const LAST_MINUTE = 23 * 60 + 59;

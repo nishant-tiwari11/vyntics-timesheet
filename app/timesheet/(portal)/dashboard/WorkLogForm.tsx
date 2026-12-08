@@ -16,7 +16,7 @@ import { clock12, fmtDuration } from "../worklog/model";
 import { useModal } from "./ModalContext";
 import { addLogAction, updateLogAction } from "./actions";
 
-const MAX = 500;
+const MAX = 5000;
 
 // The projects can change (admins manage them), so the form asks for the current list when it opens. Until it arrives, and if it
 // can't be read, the built-in names are shown. A list that arrived once is kept for the next time the form opens.
@@ -273,7 +273,7 @@ export default function WorkLogForm({
         </FormField>
       )}
       <div className="ts-row-2">
-        <FormField label="Date" required error={errors.date} hint={admin ? "As an admin you can use any past date." : "You can add or change any day this week. The timesheet locks every Sunday night."}>
+        <FormField label="Date" required error={errors.date} hint={admin ? "As an admin you can use any past date." : "You can add or change any day this week. Each week locks the following Monday at midnight."}>
           <Input
             name="date"
             type="date"

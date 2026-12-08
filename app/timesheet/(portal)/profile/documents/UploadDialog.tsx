@@ -209,7 +209,7 @@ export function UploadDialog({
                     </div>
                     <div className="grid gap-1.5 sm:col-span-2">
                       <Label htmlFor={id("notes")}>Notes (optional)</Label>
-                      <Textarea id={id("notes")} rows={2} maxLength={500} value={item.notes} disabled={locked} onChange={(e) => patch(item.key, { notes: e.target.value })} />
+                      <Textarea id={id("notes")} rows={2} maxLength={5000} value={item.notes} disabled={locked} onChange={(e) => patch(item.key, { notes: e.target.value })} />
                     </div>
                     {isAdmin && (
                       <div className="grid gap-1.5 sm:col-span-2">

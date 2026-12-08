@@ -578,7 +578,7 @@ export async function markPaid(runId: string, paidOn: string): Promise<void> {
 export async function reopenRun(runId: string, reason: string): Promise<void> {
   assertId(runId, "payroll run");
   const why = String(reason ?? "").trim();
-  if (why.length < 3 || why.length > 300) throw new TimesheetError("Write a reason for reopening, from 3 to 300 characters.");
+  if (why.length < 3 || why.length > 5000) throw new TimesheetError("Write a reason for reopening, from 3 to 5000 characters.");
   await requireAdmin();
   const supabase = await db();
   const { error } = await supabase.rpc("payroll_reopen_run", { p_run: runId, p_reason: why });

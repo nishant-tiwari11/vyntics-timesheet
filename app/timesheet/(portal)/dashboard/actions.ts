@@ -10,7 +10,7 @@ import { addLog, decideLog, deleteLog, updateLog, type LogFields } from "@/lib/t
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
-const REASON_MAX = 120;
+const REASON_MAX = 5000;
 
 function fail(e: unknown): ActionResult {
   if (e instanceof TimesheetError) return { ok: false, error: e.message };
@@ -53,7 +53,7 @@ export async function cancelRequestAction(id: string): Promise<ActionResult> {
   }
 }
 
-const LOG_MAX = 500;
+const LOG_MAX = 5000;
 
 export type LogInput = { date: string; text: string; start: string; end: string; project: string; noCompOff?: boolean };
 

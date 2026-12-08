@@ -105,7 +105,7 @@ describe("the admin lock", () => {
     expect(earliestEditable(TODAY)).toBe(addDays(TODAY, 1));
   });
   it("explains itself", () => {
-    expect(LOCKED_MESSAGE).toMatch(/Sunday night/);
+    expect(LOCKED_MESSAGE).toMatch(/Monday at midnight/);
     expect(LOCKED_MESSAGE).toMatch(/admin can lock/);
   });
   it("is held in one shared copy that can be read back", () => {

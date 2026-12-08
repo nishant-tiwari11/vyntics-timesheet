@@ -8,7 +8,7 @@ import type { Entry } from "../model";
 import { fmtMinutes, type GridRow } from "./gridModel";
 
 const STATUS = { pending: "Pending", approved: "Approved", rejected: "Rejected" } as const;
-const NOTE_MAX = 500;
+const NOTE_MAX = 5000;
 
 const fieldClass = "w-full rounded-[var(--radius)] border border-input bg-background px-3 text-sm outline-none focus-visible:border-foreground focus-visible:ring-[3px] focus-visible:ring-foreground/20";
 

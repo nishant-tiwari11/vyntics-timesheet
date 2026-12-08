@@ -124,7 +124,7 @@ function EarnForm({ today, settings, offDays, onClose }: { today: string; settin
 
       <div className="grid gap-1.5">
         <Label htmlFor="co-reason">Reason (optional)</Label>
-        <Textarea id="co-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} placeholder="What did you work on?" disabled={pending} />
+        <Textarea id="co-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={5000} placeholder="What did you work on?" disabled={pending} />
       </div>
 
       {formError && (

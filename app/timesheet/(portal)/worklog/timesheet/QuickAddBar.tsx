@@ -6,19 +6,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addLogAction } from "../../dashboard/actions";
-import { dayLogsAction } from "../actions";
+import { addOwnProjectAction, dayLogsAction } from "../actions";
 import { formatYmd } from "@/lib/timesheet/dates";
 import { parseDuration, planAddEntry } from "./gridModel";
 
-const NOTE_MAX = 500;
+const NOTE_MAX = 5000;
 
 const selectClass =
   "h-9 w-full rounded-[var(--radius)] border border-input bg-background px-3 text-sm outline-none focus-visible:border-foreground focus-visible:ring-[3px] focus-visible:ring-foreground/20 max-md:h-11";
 
 // Add to your work log without opening a window: pick the project, type the hours and what you worked on, press Add.
 // It is for today unless you change the day. The sentence box above is a shortcut that fills the project, day and hours for you ("2 hours Client work
-// Monday"). It saves through the same add action as the Add time log window, so every check (no future days, the Sunday
-// lock, the 500 character limit) is the same.
+// Monday"). It saves through the same add action as the Add time log window, so every check (no future days, the weekly
+// lock, the 5000 character limit) is the same.
 export function QuickAddBar({ today, projects }: { today: string; projects: string[] }) {
   const [project, setProject] = useState(projects[0] ?? "");
   const [date, setDate] = useState(today);
@@ -26,6 +26,28 @@ export function QuickAddBar({ today, projects }: { today: string; projects: stri
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [changingDay, setChangingDay] = useState(false);
+
+  const [newName, setNewName] = useState<string | null>(null); // null = the new project box is closed
+
+  async function createProject(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newName?.trim()) return void toast.error("Enter the project's name.");
+    setBusy(true);
+    try {
+      const res = await addOwnProjectAction(newName);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Added ${res.name}.`);
+      setProject(res.name);
+      setNewName(null);
+    } catch {
+      toast.error("Couldn't save. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -65,7 +87,25 @@ export function QuickAddBar({ today, projects }: { today: string; projects: stri
         <h2 id="quick-add-title" className="ts-h2">
           Add to your work log
         </h2>
+        <Button type="button" variant="outline" size="sm" disabled={busy} aria-expanded={newName !== null} onClick={() => setNewName((v) => (v === null ? "" : null))} className="max-md:min-h-11">
+          <Plus aria-hidden="true" /> Add project
+        </Button>
       </div>
+
+      {newName !== null && (
+        <form onSubmit={createProject} className="flex flex-wrap items-end gap-3" aria-label="Add a project">
+          <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium sm:max-w-sm">
+            New project name
+            <Input autoFocus value={newName} maxLength={60} disabled={busy} onChange={(e) => setNewName(e.target.value)} className="max-md:h-11" />
+          </label>
+          <Button type="submit" disabled={busy} className="max-md:min-h-11">
+            Create
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => setNewName(null)} className="max-md:min-h-11">
+            Cancel
+          </Button>
+        </form>
+      )}
 
       <form onSubmit={add} className="grid gap-2" aria-label="Add a work log entry">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem] lg:grid-cols-[minmax(0,1fr)_6rem_minmax(0,2.4fr)_auto] lg:items-end">

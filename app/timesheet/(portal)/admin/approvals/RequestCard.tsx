@@ -132,7 +132,7 @@ export function RequestCard({ r }: { r: PendingRequest }) {
           <label htmlFor={`note-${r.id}`} className="text-sm font-medium">
             Reason for rejecting <span className="font-normal text-muted-foreground">(the employee sees this)</span>
           </label>
-          <Textarea id={`note-${r.id}`} value={note} onChange={(ev) => setNote(ev.target.value)} rows={2} maxLength={500} disabled={pending} />
+          <Textarea id={`note-${r.id}`} value={note} onChange={(ev) => setNote(ev.target.value)} rows={2} maxLength={5000} disabled={pending} />
         </div>
       )}
 

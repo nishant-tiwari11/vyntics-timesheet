@@ -762,7 +762,7 @@ function MoveForm({ pending, onClose, onConfirm }: { pending: Pending; onClose: 
         <DialogDescription>{pending.kind === "note" ? "Say what was done. The person who raised the ticket sees this and can confirm the fix." : "Choose one or more people to handle this ticket. It moves to Assigned."}</DialogDescription>
       </DialogHeader>
       {pending.kind === "note" ? (
-        <Textarea autoFocus rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done to fix it?" aria-label="Resolution notes" />
+        <Textarea autoFocus rows={4} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done to fix it?" aria-label="Resolution notes" />
       ) : people === null ? (
         <div className="h-9 animate-pulse rounded-md bg-muted" aria-busy="true" />
       ) : (

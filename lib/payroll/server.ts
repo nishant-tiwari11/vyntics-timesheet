@@ -149,7 +149,7 @@ export async function addStructure(userId: string, input: StructureInput): Promi
   const allowances = assertPaise(input.allowances, "other allowances");
   const deductions = assertPaise(input.deductions, "deductions");
   const note = String(input.note ?? "").trim();
-  if (note.length > 300) throw new TimesheetError("Keep the note to 300 characters or fewer.");
+  if (note.length > 5000) throw new TimesheetError("Keep the note to 5000 characters or fewer.");
 
   const admin = await requireAdmin();
   const supabase = await db();

@@ -119,7 +119,7 @@ export function ClaimForm({ categories, today, claim, billCount = 0, onDone }: {
             {description.length}/300
           </span>
         </div>
-        <Textarea id="exp-description" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For example: Taxi to the client office" disabled={pending} />
+        <Textarea id="exp-description" rows={2} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For example: Taxi to the client office" disabled={pending} />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="exp-bill">Bill or receipt (optional)</Label>

@@ -108,7 +108,7 @@ function clean(input: HolidayInput) {
   const date = assertDate(input.date, "date");
   if (!isType(input.type)) throw new TimesheetError("Choose Public holiday, Festival or Optional.");
   const description = String(input.description ?? "").trim();
-  if (description.length > 500) throw new TimesheetError("Keep the description to 500 characters or fewer.");
+  if (description.length > 5000) throw new TimesheetError("Keep the description to 5000 characters or fewer.");
   // An admin typing a holiday in decides at the same time whether the office is closed. Optional holidays are never days off.
   const officeOff = input.type !== "optional" && input.officeOff !== false;
   return { name, holiday_date: date, type: input.type, description: description || null, office_off: officeOff, office_off_decided: true };
@@ -222,7 +222,7 @@ export async function importHolidays(csv: string): Promise<ImportResult> {
     if (name.length > 120) return void skipped.push({ line, reason: "The name is longer than 120 characters." });
     const t = (type ?? "").toLowerCase();
     if (!isType(t)) return void skipped.push({ line, reason: "The type must be public, optional or festival." });
-    if (description.length > 500) return void skipped.push({ line, reason: "The description is longer than 500 characters." });
+    if (description.length > 5000) return void skipped.push({ line, reason: "The description is longer than 5000 characters." });
     if (seen.has(date)) return void skipped.push({ line, reason: "This date appears twice in the file." });
     seen.add(date);
     rows.push({ line, name, holiday_date: date, type: t, description: description || null });

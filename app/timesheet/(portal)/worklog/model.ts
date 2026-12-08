@@ -7,7 +7,7 @@ import { dailyTarget } from "@/lib/timesheet/settings";
 import { eachDay, type SortId, type WorkQuery } from "./query";
 
 
-/** Show the "days left to edit" hint when this many days or fewer remain before the week locks (Sunday night). */
+/** Show the "days left to edit" hint when this many days or fewer remain before the week locks (Monday midnight). */
 export const LOCK_WARNING_DAYS = 3;
 
 export type LogStatusId = "pending" | "approved" | "rejected";
@@ -54,16 +54,16 @@ export function clock12(time: string): string {
 export const dayDiff = (a: string, b: string) => daysInclusive(a, b) - 1;
 
 /**
- * Days left to change a pending entry of your own before its week locks (0 = today is Sunday, the last day), or null when
- * it is already locked or no longer pending. The timesheet locks every Sunday night, so every entry in the current
+ * Days left to change a pending entry of your own before its week locks (0 = today is the Monday it locks), or null when
+ * it is already locked or no longer pending. The timesheet locks every Monday at midnight, so every entry in the same
  * week has the same number of days left.
  */
 export function daysLeftToEdit(entry: Pick<Entry, "date" | "status">, today: string): number | null {
   if (entry.status !== "pending" || isLocked(entry.date, today)) return null;
-  return dayDiff(today, lockDate(today));
+  return dayDiff(today, lockDate(entry.date));
 }
 
-export const editHint = (left: number) => (left === 0 ? "Last day to edit: locks tonight" : `Locks Sunday night (${left} ${left === 1 ? "day" : "days"} left)`);
+export const editHint = (left: number) => (left === 0 ? "Last day to edit: locks tonight" : `Locks Monday midnight (${left} ${left === 1 ? "day" : "days"} left)`);
 
 /** Apply the project, status and search filters. (The period is already applied when loading.) */
 export function filterEntries(entries: Entry[], query: Pick<WorkQuery, "project" | "status" | "q"> & { user?: string }): Entry[] {

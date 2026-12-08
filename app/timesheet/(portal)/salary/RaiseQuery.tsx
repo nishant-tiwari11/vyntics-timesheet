@@ -67,7 +67,7 @@ export default function RaiseQuery({ payslipId, monthLabel }: { payslipId: strin
               <Label htmlFor="q-message">
                 Your question <span aria-hidden="true" className="text-destructive">*</span>
               </Label>
-              <Textarea id="q-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={1000} aria-invalid={!!error} disabled={pending} />
+              <Textarea id="q-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={5000} aria-invalid={!!error} disabled={pending} />
               {error && (
                 <p role="alert" className="text-sm font-medium text-destructive">
                   {error}
