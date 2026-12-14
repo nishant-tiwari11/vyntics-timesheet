@@ -119,7 +119,7 @@ export function ClaimDecision({ claim, category, months, defaultMonth }: { claim
                 {category?.taxable && <p className="rounded-md border border-dashed p-2 text-xs">This category is taxable, so it is paid as part of taxable earnings.</p>}
                 <div className="grid gap-1.5">
                   <Label htmlFor={`approve-note-${claim.id}`}>Note (optional)</Label>
-                  <Textarea id={`approve-note-${claim.id}`} rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} disabled={pending} />
+                  <Textarea id={`approve-note-${claim.id}`} rows={2} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} disabled={pending} />
                 </div>
               </div>
               {error && (
@@ -145,7 +145,7 @@ export function ClaimDecision({ claim, category, months, defaultMonth }: { claim
               </DialogHeader>
               <div className="grid gap-1.5">
                 <Label htmlFor={`reject-note-${claim.id}`}>Reason</Label>
-                <Textarea id={`reject-note-${claim.id}`} rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} disabled={pending} placeholder="For example: no receipt, or not a work expense" />
+                <Textarea id={`reject-note-${claim.id}`} rows={3} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} disabled={pending} placeholder="For example: no receipt, or not a work expense" />
               </div>
               {error && (
                 <p role="alert" className="text-sm text-destructive">

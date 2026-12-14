@@ -252,7 +252,7 @@ function clean(input: EventInput) {
   }
 
   const description = String(input.description ?? "").trim();
-  if (description.length > 2000) throw new TimesheetError("Keep the description to 2000 characters or fewer.");
+  if (description.length > 5000) throw new TimesheetError("Keep the description to 5000 characters or fewer.");
   const location = String(input.location ?? "").trim();
   if (location.length > 200) throw new TimesheetError("Keep the location to 200 characters or fewer.");
   const link = String(input.link ?? "").trim();

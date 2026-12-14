@@ -110,7 +110,7 @@ export function SettingsForm({ saved, today }: { saved: PortalSettings; today: s
           </h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          Time logs already lock every Sunday night. Here you can lock earlier days too, for example when payroll is closed: employees can&apos;t add, change or delete any time log dated on or before the day you choose. Admins can still correct anything.
+          Time logs already lock every Monday at midnight. Here you can lock earlier days too, for example when payroll is closed: employees can&apos;t add, change or delete any time log dated on or before the day you choose. Admins can still correct anything.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="grid gap-1.5">
@@ -124,7 +124,7 @@ export function SettingsForm({ saved, today }: { saved: PortalSettings; today: s
             Clear lock
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{locked ? `Employees can't change time logs dated up to and including ${dateText(locked)}.` : "No extra lock: only the weekly Sunday-night lock applies."}</p>
+        <p className="text-xs text-muted-foreground">{locked ? `Employees can't change time logs dated up to and including ${dateText(locked)}.` : "No extra lock: only the weekly Monday-midnight lock applies."}</p>
       </section>
 
       {(error || problem) && (

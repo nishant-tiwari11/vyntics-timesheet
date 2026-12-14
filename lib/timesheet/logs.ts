@@ -28,12 +28,12 @@ export type LogFields = {
 function cleanFields(input: LogFields, admin = false) {
   const day = assertDate(input.logDate, "date");
   if (day > todayInOffice()) throw new TimesheetError("You can't add a log for a future date.");
-  // Admins may use any past date; the weekly lock (every Sunday night) is for employees.
+  // Admins may use any past date; the weekly lock (every Monday at midnight) is for employees.
   if (!admin && isLocked(day, todayInOffice())) throw new TimesheetError(LOCKED_MESSAGE);
 
   const content = typeof input.entry === "string" ? input.entry.trim() : "";
   if (!content) throw new TimesheetError("Please write what you worked on.");
-  if (content.length > 2000) throw new TimesheetError("Entries can be up to 2000 characters.");
+  if (content.length > 5000) throw new TimesheetError("Entries can be up to 5000 characters.");
 
   const start = typeof input.start === "string" ? input.start : "";
   const end = typeof input.end === "string" ? input.end : "";
@@ -103,7 +103,7 @@ export async function updateLog(id: string, input: LogFields): Promise<void> {
     .gte("log_date", earliestEditable(todayInOffice())) // an entry from a week that has locked can't be changed
     .select("id");
   if (error) throw toError(error, "Couldn't save your changes. Please try again.");
-  if (!data?.length) throw new TimesheetError("Only your own pending entries from the current week can be edited. Timesheets lock every Sunday night.");
+  if (!data?.length) throw new TimesheetError("Only your own pending entries from an open week can be edited. Timesheets lock every Monday at midnight.");
 }
 
 /** Delete one of your own entries. Only pending entries can be deleted. */
@@ -120,7 +120,7 @@ export async function deleteLog(id: string): Promise<void> {
     .gte("log_date", earliestEditable(todayInOffice()))
     .select("id");
   if (error) throw toError(error, "Couldn't delete the entry. Please try again.");
-  if (!data?.length) throw new TimesheetError("Only your own pending entries from the current week can be deleted. Timesheets lock every Sunday night.");
+  if (!data?.length) throw new TimesheetError("Only your own pending entries from an open week can be deleted. Timesheets lock every Monday at midnight.");
 }
 
 // ---------------------------- Admin only ----------------------------

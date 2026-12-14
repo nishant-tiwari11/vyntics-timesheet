@@ -67,7 +67,7 @@ export async function raiseQuery(payslipId: string, topic: string, message: stri
   if (!t) throw new TimesheetError("Choose a topic.");
   if (t.length > 80) throw new TimesheetError("Keep the topic to 80 characters or fewer.");
   if (!m) throw new TimesheetError("Write your question.");
-  if (m.length > 1000) throw new TimesheetError("Keep the message to 1000 characters or fewer.");
+  if (m.length > 5000) throw new TimesheetError("Keep the message to 5000 characters or fewer.");
 
   const me = await requireUser();
   const supabase = await db();
@@ -102,7 +102,7 @@ export async function answerQuery(id: string, status: "open" | "resolved", reply
   assertId(id, "query");
   if (status !== "open" && status !== "resolved") throw new TimesheetError("Choose Open or Resolved.");
   const text = String(reply ?? "").trim();
-  if (text.length > 1000) throw new TimesheetError("Keep the reply to 1000 characters or fewer.");
+  if (text.length > 5000) throw new TimesheetError("Keep the reply to 5000 characters or fewer.");
   await requireAdmin();
   const supabase = await db();
   const { data, error } = await supabase.from("payroll_queries").update({ status, admin_reply: text || null }).eq("id", id).select("id");

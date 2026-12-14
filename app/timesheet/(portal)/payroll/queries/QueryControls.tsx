@@ -42,7 +42,7 @@ export function AnswerQuery({ id, who, topic, message, status, reply }: { id: st
           <p className="whitespace-pre-wrap break-words rounded-md border p-3 text-sm">{message}</p>
           <div className="grid gap-1.5">
             <Label htmlFor={`reply-${id}`}>Your reply</Label>
-            <Textarea id={`reply-${id}`} value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={1000} disabled={pending} />
+            <Textarea id={`reply-${id}`} value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={5000} disabled={pending} />
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">

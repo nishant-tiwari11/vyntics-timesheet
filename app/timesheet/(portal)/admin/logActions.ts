@@ -12,7 +12,7 @@ export type AdminLogResult = { ok: true } | { ok: false; error: string };
 
 export type AdminLogInput = { date: string; text: string; start: string; end: string; project: string };
 
-const TEXT_MAX = 500;
+const TEXT_MAX = 5000;
 
 function fail(e: unknown): AdminLogResult {
   if (e instanceof TimesheetError) return { ok: false, error: e.message };

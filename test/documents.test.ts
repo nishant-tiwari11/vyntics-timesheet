@@ -57,7 +57,7 @@ describe("checkMeta", () => {
     expect(checkMeta({ ...ok, name: "  " })).toMatchObject({ ok: false });
     expect(checkMeta({ ...ok, expiryDate: "2019-01-01" })).toMatchObject({ ok: false });
     expect(checkMeta({ ...ok, issueDate: "2020-13-45" })).toMatchObject({ ok: false });
-    expect(checkMeta({ ...ok, notes: "x".repeat(501) })).toMatchObject({ ok: false });
+    expect(checkMeta({ ...ok, notes: "x".repeat(5001) })).toMatchObject({ ok: false });
   });
 });
 

@@ -142,7 +142,7 @@ function StructureForm({ employee, onClose }: { employee: EmployeeRow; onClose: 
 
       <div className="grid gap-1.5">
         <Label htmlFor="ss-note">Note (optional)</Label>
-        <Textarea id="ss-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder="For example: annual revision" disabled={pending} />
+        <Textarea id="ss-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={5000} placeholder="For example: annual revision" disabled={pending} />
       </div>
 
       {formError && (

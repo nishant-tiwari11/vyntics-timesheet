@@ -7,7 +7,7 @@ import { workingDays } from "@/lib/timesheet/dates";
 import { FormField, Input, Textarea } from "../../_components/Fields";
 import { createRequestAction } from "./actions";
 
-const REASON_MAX = 120;
+const REASON_MAX = 5000;
 
 const TYPES = [
   { value: "leave", label: "Leave", sub: "A day or more off" },

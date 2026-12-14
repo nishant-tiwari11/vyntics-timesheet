@@ -170,7 +170,7 @@ export async function decideRequestWithKind(input: DecisionInput): Promise<void>
       comp_off: kind === "comp_off",
       reviewed_by: admin.id,
       reviewed_at: new Date().toISOString(),
-      admin_note: input.note?.trim().slice(0, 500) || null,
+      admin_note: input.note?.trim().slice(0, 5000) || null,
     })
     .eq("id", input.id)
     .eq("status", "pending")

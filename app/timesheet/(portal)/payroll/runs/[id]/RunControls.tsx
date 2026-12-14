@@ -187,7 +187,7 @@ export function RunActions({
               </DialogHeader>
               <div className="grid gap-1.5">
                 <Label htmlFor="reopen-reason">Reason</Label>
-                <Textarea id="reopen-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={300} placeholder="For example: a bonus was missed" disabled={pending} />
+                <Textarea id="reopen-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={5000} placeholder="For example: a bonus was missed" disabled={pending} />
               </div>
               {error && (
                 <p role="alert" className="text-sm text-destructive">

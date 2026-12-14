@@ -116,7 +116,7 @@ export function checkMeta(input: { category?: unknown; name?: unknown; issueDate
   if ("error" in expiry) return { ok: false, error: expiry.error! };
   if (issue.value && expiry.value && expiry.value < issue.value) return { ok: false, error: "The expiry date can't be before the issue date." };
   const notes = typeof input.notes === "string" ? input.notes.trim() : "";
-  if (notes.length > 500) return { ok: false, error: "Keep the notes to 500 characters or fewer." };
+  if (notes.length > 5000) return { ok: false, error: "Keep the notes to 5000 characters or fewer." };
   return { ok: true, data: { category, name, issueDate: issue.value, expiryDate: expiry.value, notes } };
 }
 

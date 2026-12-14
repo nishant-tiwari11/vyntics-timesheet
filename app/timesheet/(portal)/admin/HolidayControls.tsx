@@ -136,7 +136,7 @@ function HolidayForm({ holiday, defaultYear, onClose }: { holiday?: Holiday; def
 
       <div className="grid gap-1.5">
         <Label htmlFor="hol-desc">Description (optional)</Label>
-        <Textarea id="hol-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} disabled={pending} />
+        <Textarea id="hol-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={5000} disabled={pending} />
       </div>
 
       {formError && (

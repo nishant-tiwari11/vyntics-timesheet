@@ -57,7 +57,7 @@ export function ReviewDialog({ target, onClose, onDone }: { target: ReviewTarget
         {rejecting && (
           <div className="grid gap-1.5">
             <Label htmlFor="review-reason">Reason</Label>
-            <Textarea id="review-reason" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: the photo is blurred, please upload a clear copy." disabled={busy} />
+            <Textarea id="review-reason" rows={3} maxLength={5000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: the photo is blurred, please upload a clear copy." disabled={busy} />
           </div>
         )}
         {error && (

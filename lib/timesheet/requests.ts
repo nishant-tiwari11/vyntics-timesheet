@@ -58,7 +58,7 @@ export async function createRequest(input: {
   const part: DayPart = input.part && isDayPart(input.part) ? input.part : "full";
   if (part !== "full" && (from !== to || input.type !== "leave")) throw new TimesheetError("A half day is only for leave on a single day.");
   const note = input.note?.trim() ?? "";
-  if (note.length > 500) throw new TimesheetError("The reason can be up to 500 characters.");
+  if (note.length > 5000) throw new TimesheetError("The reason can be up to 5000 characters.");
 
   const me = await requireUser();
   // The admin decides what kind of leave it is (paid, comp-off or unpaid) when approving, so nothing is chosen here.
@@ -164,7 +164,7 @@ export async function decideRequest(
       status: decision,
       reviewed_by: admin.id,
       reviewed_at: new Date().toISOString(),
-      admin_note: note?.trim().slice(0, 500) || null,
+      admin_note: note?.trim().slice(0, 5000) || null,
     })
     .eq("id", id)
     .eq("status", "pending")

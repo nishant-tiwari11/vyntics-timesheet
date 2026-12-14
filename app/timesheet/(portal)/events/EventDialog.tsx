@@ -381,7 +381,7 @@ function EventForm({
 
       <div className="grid gap-1.5">
         <Label htmlFor="ev-description">Description</Label>
-        <Textarea id="ev-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={2000} placeholder="Add details" disabled={pending} />
+        <Textarea id="ev-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={5000} placeholder="Add details" disabled={pending} />
       </div>
 
       <fieldset className="grid gap-1.5">
